@@ -81,7 +81,7 @@ function InteriorSala({ id }: { id: string }) {
       forceNew: true,
       timeout: 12000,
       auth: (callback) => {
-        void usuario.getIdToken().then((token) => callback({ token }), () => callback({ token: "" }));
+        void usuario.getIdToken().then((token) => callback({ token, mediosSeparados: true }), () => callback({ token: "" }));
       },
     });
     conexion.current = socket;
