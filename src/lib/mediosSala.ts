@@ -1,7 +1,8 @@
 import type { Socket } from "socket.io-client";
 
 export type Medios = { mic: boolean; cam: boolean; pantalla: boolean };
-export type PersonaAV = Medios & { id: string; uid: string; nombre: string };
+export type Participante = { uid: string; nombre: string; photoURL?: string | null };
+export type PersonaAV = Participante & Medios & { id: string };
 type Senal = { origen: string; descripcion?: RTCSessionDescriptionInit; candidato?: RTCIceCandidateInit };
 type Par = {
   pc: RTCPeerConnection;
