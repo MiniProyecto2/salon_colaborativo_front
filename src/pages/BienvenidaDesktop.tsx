@@ -1,5 +1,6 @@
-import { Link } from "react-router-dom";
+import AccionesAcceso from "../components/AccionesAcceso";
 import Icon from "../components/Icon";
+import { useSesion } from "../hooks/useSesion";
 import SalaDemostracion from "../components/SalaDemostracion";
 
 const contenedor = "max-w-[1200px] mx-auto px-margin-mobile md:px-margin";
@@ -35,6 +36,7 @@ const FUNCIONES = [
 ];
 
 export default function BienvenidaDesktop() {
+  const { fase } = useSesion();
   return (
     <>
       {/* Hero */}
@@ -55,19 +57,7 @@ export default function BienvenidaDesktop() {
             </p>
 
             <div className="flex flex-wrap items-center gap-4 w-full sm:w-auto">
-              <Link
-                to="/registro"
-                className="min-h-[48px] px-6 py-3 bg-primary-container text-on-primary font-label text-sm font-semibold rounded-lg shadow-sm hover:bg-primary transition-colors inline-flex items-center justify-center gap-2"
-              >
-                Registrarse
-                <Icon name="arrow_forward" className="text-[20px]" />
-              </Link>
-              <Link
-                to="/iniciar-sesion"
-                className="min-h-[48px] px-6 py-3 bg-surface-container-lowest text-on-surface font-label text-sm font-semibold rounded-lg shadow-sm hover:bg-surface-container-low border border-outline-variant transition-colors inline-flex items-center justify-center"
-              >
-                Iniciar sesión
-              </Link>
+              <AccionesAcceso />
             </div>
 
             <ul className="mt-8 pt-6 flex flex-wrap items-center gap-4 md:gap-6 border-t border-surface-container w-full">
@@ -155,24 +145,13 @@ export default function BienvenidaDesktop() {
                 <Icon name="groups" className="text-[32px]" />
               </div>
               <h2 id="cierre-titulo" className="font-headline text-2xl md:text-3xl text-on-background font-bold tracking-tight mb-4">
-                ¿Listo para empezar?
+                {fase === "listo" ? "¿Listo para estudiar?" : "¿Listo para empezar?"}
               </h2>
               <p className="font-body text-base text-on-surface-variant mb-8 leading-relaxed">
                 Únete a tu grupo de estudio o crea una sala en pocos segundos, sin configuraciones complicadas.
               </p>
               <div className="flex flex-col sm:flex-row items-center gap-4 w-full sm:w-auto">
-                <Link
-                  to="/registro"
-                  className="w-full sm:w-auto min-h-[48px] px-8 py-3 bg-primary-container text-on-primary font-label text-sm font-semibold rounded-lg shadow-sm hover:bg-primary transition-colors inline-flex items-center justify-center"
-                >
-                  Registrarse
-                </Link>
-                <Link
-                  to="/iniciar-sesion"
-                  className="w-full sm:w-auto min-h-[48px] px-6 py-3 bg-surface-container-low text-on-surface font-label text-sm font-semibold rounded-lg hover:bg-surface-container-high transition-colors inline-flex items-center justify-center"
-                >
-                  Iniciar sesión
-                </Link>
+                <AccionesAcceso />
               </div>
             </div>
           </div>

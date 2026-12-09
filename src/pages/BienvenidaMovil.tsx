@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import AccionesAcceso from "../components/AccionesAcceso";
 import Icon from "../components/Icon";
 
 type Mosaico = {
@@ -183,19 +183,7 @@ export default function BienvenidaMovil() {
         </p>
 
         <div className="flex flex-col gap-2 pt-2">
-          <Link
-            to="/registro"
-            className="w-full min-h-[48px] rounded-lg bg-primary text-on-primary font-body font-semibold text-sm shadow-sm flex items-center justify-center gap-2 active:bg-primary-container transition-colors"
-          >
-            Registrarse
-            <Icon name="arrow_forward" className="text-[20px]" />
-          </Link>
-          <Link
-            to="/iniciar-sesion"
-            className="w-full min-h-[48px] rounded-lg bg-surface-container-lowest text-on-surface font-body font-semibold text-sm border border-outline-variant shadow-sm flex items-center justify-center hover:bg-surface-container"
-          >
-            Iniciar sesión
-          </Link>
+          <AccionesAcceso anchoCompleto />
         </div>
 
         <ul className="flex flex-wrap items-center gap-2 pt-1">
