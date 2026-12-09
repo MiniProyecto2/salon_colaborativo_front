@@ -7,7 +7,7 @@ import PantallaEstado from "./PantallaEstado";
  * invitado          → login y registro: si ya hay sesión, va al Panel
  * registro-manual   → igual, pero no se interrumpe mientras se crea la cuenta y el perfil
  * nombre-de-usuario → solo con sesión y sin perfil (paso obligatorio tras registrarse con Google)
- * privado           → Panel, Mi perfil y Salas: exigen un token válido; sin él, vuelven a la página de inicio
+ * privado           → Panel, Mi perfil y Salas: exigen un token válido
  */
 type Modo = "invitado" | "registro-manual" | "nombre-de-usuario" | "privado";
 
@@ -33,7 +33,7 @@ export default function GuardiaSesion({ modo, children }: { modo: Modo; children
   switch (modo) {
     case "privado":
       if (fase === "cargando" || fase === "verificando") return cargando;
-      if (fase === "sin-sesion") return salaActual ? <Navigate to="/iniciar-sesion" state={{ sala: salaActual }} replace /> : aInicio;
+      if (fase === "sin-sesion") return <Navigate to="/iniciar-sesion" state={{ sala: salaActual }} replace />;
       if (fase === "sin-perfil") return aPerfil;
       if (fase === "error") {
         return (
