@@ -4,6 +4,7 @@ import { useEnLinea } from "../hooks/useEnLinea";
 import { useSesion } from "../hooks/useSesion";
 import Icon from "./Icon";
 import Avatar from "./ui/Avatar";
+import SelectorTema from "./SelectorTema";
 
 const enlaceNav = ({ isActive }: { isActive: boolean }) =>
   `min-h-[44px] px-3 inline-flex items-center rounded-lg font-label text-label-lg transition-colors ${
@@ -75,6 +76,7 @@ export default function PrivateHeader() {
         </div>
 
         <div className="flex items-center gap-space-xs lg:gap-space-md shrink-0">
+          <SelectorTema />
           <span
             role="status"
             className="hidden sm:flex items-center gap-space-xs bg-surface-container-low px-space-sm py-1 rounded-full"

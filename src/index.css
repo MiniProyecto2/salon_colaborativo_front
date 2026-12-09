@@ -43,6 +43,9 @@
   --color-surface-tint: #1e40af;
   --color-inverse-surface: #2f3037;
   --color-inverse-on-surface: #f1effa;
+  --color-media-fondo: #1a1b22;
+  --color-media-acento: #9cf2e8;
+  --color-media-en-acento: #00201d;
   --color-outline: #757684;
   --color-outline-variant: #c4c5d5;
   --color-error: #ba1a1a;
@@ -102,6 +105,54 @@
 }
 
 @layer base {
+  :root { color-scheme: light; }
+  :root[data-tema="oscuro"] {
+    color-scheme: dark;
+    --color-primary: #b8c4ff;
+    --color-primary-container: #a8b8ff;
+    --color-on-primary: #15245b;
+    --color-on-primary-container: #15245b;
+    --color-primary-fixed: #283768;
+    --color-primary-fixed-dim: #35477d;
+    --color-on-primary-fixed: #e3e7ff;
+    --color-on-primary-fixed-variant: #c6d0ff;
+    --color-secondary: #83d9ce;
+    --color-secondary-container: #153c38;
+    --color-on-secondary: #062e2a;
+    --color-on-secondary-container: #a9eee5;
+    --color-secondary-fixed: #204944;
+    --color-secondary-fixed-dim: #2e5752;
+    --color-on-secondary-fixed: #cefff8;
+    --color-on-secondary-fixed-variant: #afe9e1;
+    --color-tertiary: #ffb59a;
+    --color-tertiary-container: #965539;
+    --color-on-tertiary: #ffffff;
+    --color-on-tertiary-container: #ffdfd1;
+    --color-tertiary-fixed: #52291e;
+    --color-tertiary-fixed-dim: #643427;
+    --color-on-tertiary-fixed: #ffe5dc;
+    --color-on-tertiary-fixed-variant: #ffcfbc;
+    --color-background: #15151d;
+    --color-on-background: #eeedf7;
+    --color-surface: #15151d;
+    --color-on-surface: #eeedf7;
+    --color-surface-dim: #111117;
+    --color-surface-bright: #343442;
+    --color-surface-variant: #353544;
+    --color-on-surface-variant: #c5c3d4;
+    --color-surface-container-lowest: #1b1b25;
+    --color-surface-container-low: #20202c;
+    --color-surface-container: #262634;
+    --color-surface-container-high: #2e2e3e;
+    --color-surface-container-highest: #353547;
+    --color-surface-tint: #a8b8ff;
+    --color-outline: #9997ad;
+    --color-outline-variant: #58586d;
+    --color-error: #ffbab2;
+    --color-on-error: #541512;
+    --color-error-container: #502529;
+    --color-on-error-container: #ffdad6;
+  }
   html, body { margin: 0; padding: 0; }
   body {
     font-family: var(--font-body);

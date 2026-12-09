@@ -8,9 +8,11 @@ import ModalEliminarSala from "../components/salas/ModalEliminarSala";
 import ModalRenombrarSala from "../components/salas/ModalRenombrarSala";
 import Alert from "../components/ui/Alert";
 import Button from "../components/ui/Button";
+import Modal from "../components/ui/Modal";
 import TextField from "../components/ui/TextField";
 import { useAvisos } from "../hooks/useAvisos";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
+import { useMediaQuery } from "../hooks/useMediaQuery";
 import { useSesion } from "../hooks/useSesion";
 import { mostrarSala, URL_TIEMPO_REAL, type SalaApi } from "../lib/salas";
 
@@ -57,18 +59,20 @@ function InteriorSala({ id }: { id: string }) {
   const alturaAnterior = useRef(0);
   const pendiente = useRef<{ id: string; texto: string } | null>(null);
   useDocumentTitle(sala?.nombre ?? `Sala ${id}`);
-  const [chatAbierto, setChatAbierto] = useState(true);
+  const [chatAbierto, setChatAbierto] = useState(false);
+  const escritorio = useMediaQuery("(min-width: 64rem)");
+  const botonChat = useRef<HTMLButtonElement>(null);
   const [sinLeer, setSinLeer] = useState(false);
   const [socketMedios, setSocketMedios] = useState<Socket | null>(null);
   const [entradaAV, setEntradaAV] = useState(0);
-  const chatAbiertoRef = useRef(true);
+  const chatAbiertoRef = useRef(false);
 
   useEffect(() => {
     chatAbiertoRef.current = chatAbierto;
     if (chatAbierto) {
       requestAnimationFrame(() => { if (chat.current) chat.current.scrollTop = chat.current.scrollHeight; });
     }
-  }, [chatAbierto]);
+  }, [chatAbierto, escritorio]);
 
   useEffect(() => {
     if (!URL_TIEMPO_REAL || !usuario) return;
@@ -213,12 +217,96 @@ function InteriorSala({ id }: { id: string }) {
       });
   }
 
-  const tarjeta = "min-w-0 rounded-xl border border-outline-variant bg-surface-container-lowest p-space-md";
   const datosModal = sala ? { ...mostrarSala(sala), presentes: personas.length } : null;
 
+  function cerrarChat() {
+    setChatAbierto(false);
+    if (escritorio) botonChat.current?.focus();
+  }
+
+  const controlChat = (
+    <Button ref={botonChat} variante="secondary" className="aria-expanded:border-secondary aria-expanded:bg-secondary-fixed aria-expanded:text-on-secondary-fixed" icono="chat"
+      aria-expanded={chatAbierto} aria-controls={chatAbierto ? "chat-sala" : undefined}
+      aria-haspopup={escritorio ? undefined : "dialog"}
+      onClick={() => {
+        if (chatAbierto) cerrarChat();
+        else { setSinLeer(false); setChatAbierto(true); }
+      }}>
+      <span>Chat</span>
+      {sinLeer && <><span aria-hidden="true" className="size-2 rounded-full bg-secondary" /><span className="sr-only">, mensajes nuevos</span></>}
+    </Button>
+  );
+
+  const panelChat = (
+    <section id="chat-sala" aria-labelledby="titulo-chat" className="flex h-full min-w-0 flex-col gap-space-sm p-space-sm">
+      <div className="flex items-center justify-between gap-space-xs border-b border-outline-variant pb-space-xs">
+        <h2 id="titulo-chat" className="flex items-center gap-space-xs font-headline text-headline-sm font-semibold">
+          <span className="material-symbols-outlined text-secondary" aria-hidden="true">chat</span>
+          Chat de la sala
+        </h2>
+        <Button variante="secondary" className="w-12! px-0!" icono="close" aria-label="Cerrar chat" onClick={cerrarChat}>
+          <span className="sr-only">Cerrar chat</span>
+        </Button>
+      </div>
+      {cursor && (
+        <Button variante="secondary" disabled={estado !== "conectado"} cargando={cargandoHistorial} textoCargando="Cargando historial…" onClick={() => cargar(cursor)}>
+          Cargar mensajes anteriores
+        </Button>
+      )}
+      {cargandoHistorial && !cursor && <p role="status" className="text-sm">Cargando historial…</p>}
+      <div ref={chat} role="log" aria-label="Mensajes de la sala" tabIndex={0}
+        className="h-[min(40dvh,26rem)] overflow-auto rounded-lg p-space-xs focus-visible:outline-3 focus-visible:outline-primary-container lg:h-0 lg:min-h-28 lg:flex-1"
+        onScroll={(event) => {
+          const panel = event.currentTarget;
+          cercaDelFinal.current = panel.scrollHeight - panel.scrollTop - panel.clientHeight < 48;
+          if (cercaDelFinal.current) setHayNuevos(false);
+        }}>
+        {!cargandoHistorial && !errorHistorial && !mensajes.length && <p>Aún no hay mensajes. Envía el primero.</p>}
+        {mensajes.length > 0 && (
+          <ol className="flex flex-col gap-space-xs">
+            {mensajes.map((mensaje) => {
+              const propio = mensaje.uid === usuario?.uid;
+              return (
+                <li key={mensaje.id} className={`max-w-[90%] rounded-lg p-space-sm wrap-anywhere ${propio ? "self-end bg-secondary-fixed/50" : "self-start bg-surface-container-lowest"}`}>
+                  <p className="text-sm text-on-surface-variant">
+                    <strong>{mensaje.nombre}{propio ? " (tú)" : ""}</strong>{" · "}
+                    <time dateTime={mensaje.fecha}>{hora.format(new Date(mensaje.fecha))}</time>
+                  </p>
+                  <p className="whitespace-pre-wrap">{mensaje.texto}</p>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </div>
+      {hayNuevos && <Button variante="secondary" onClick={bajar}>Mensajes nuevos</Button>}
+      <form noValidate onSubmit={enviar} className="flex shrink-0 items-end gap-space-xs border-t border-outline-variant pt-space-sm">
+        <div className="min-w-0 flex-1">
+          <TextField ref={campo} etiqueta="Escribe un mensaje" valor={borrador} autoComplete="off"
+            onCambio={(valor) => { setBorrador(valor); setErrorEnvio(null); }} maxLength={1000} error={errorEnvio} />
+        </div>
+        <span role="status" className="sr-only">{enviando ? "Enviando mensaje…" : errorEnvio}</span>
+        <Button type="submit" className="w-12! shrink-0 px-0!" icono="send" aria-label="Enviar mensaje"
+          cargando={enviando} disabled={estado !== "conectado" || !borrador.trim()}><span className="sr-only">Enviar mensaje</span></Button>
+      </form>
+    </section>
+  );
+
   return (
-    <div className="flex min-h-dvh flex-col">
-      <RoomHeader id={id} nombre={sala?.nombre} />
+    <div className="flex min-h-dvh flex-col bg-surface">
+      <RoomHeader id={id} nombre={sala?.nombre}>
+        {sala?.anfitrion && (
+          <details className="relative">
+            <summary className="flex min-h-11 cursor-pointer items-center rounded-md border border-outline px-3 text-sm font-semibold focus-visible:outline-3 focus-visible:outline-primary-container">
+              Gestionar sala
+            </summary>
+            <div className="absolute right-0 z-10 mt-2 grid w-56 gap-space-xs rounded-lg border border-outline-variant bg-surface-container-lowest p-space-xs shadow-sm">
+              <Button variante="secondary" icono="edit" onClick={() => setModal("editar")}>Editar nombre</Button>
+              <Button variante="secondary" icono="delete" className="text-error" onClick={() => setModal("eliminar")}>Eliminar sala</Button>
+            </div>
+          </details>
+        )}
+      </RoomHeader>
 
       <div className="pointer-events-none fixed inset-x-0 top-4 z-50 flex flex-col items-center gap-space-xs px-space-md">
         {estado === "error" && (
@@ -238,103 +326,31 @@ function InteriorSala({ id }: { id: string }) {
         )}
       </div>
 
-      <div className="mx-auto flex w-full max-w-[1351px] flex-1 flex-col gap-space-sm px-margin-mobile pt-space-sm md:px-space-lg lg:min-h-0">
-        <p role="status" className="flex shrink-0 items-center gap-space-xs font-label text-sm text-secondary">
-          <span className={`h-2 w-2 rounded-full ${estado === "conectado" ? "bg-secondary" : estado === "error" ? "bg-error" : "animate-pulse bg-outline"}`} aria-hidden="true" />
-          {estado === "cargando" ? "Conectando a la sala…" : estado === "error" ? "Sin conexión" : "Conectado a la sala"}
-        </p>
+      <div className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col p-space-sm lg:p-space-md">
+        {estado !== "conectado" && (
+          <p role="status" className="flex items-center gap-space-xs text-sm text-on-surface-variant">
+            <span className={`size-2 rounded-full ${estado === "error" ? "bg-error" : "bg-outline"}`} aria-hidden="true" />
+            {estado === "cargando" ? "Conectando a la sala…" : "Sin conexión"}
+          </p>
+        )}
 
         {sala && (
-          <div className="grid flex-1 gap-space-md lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
+          <div className={`grid min-w-0 flex-1 grid-rows-[minmax(min-content,1fr)_auto] gap-space-sm lg:gap-space-md ${escritorio && chatAbierto ? "lg:grid-cols-[minmax(0,1fr)_300px]" : "grid-cols-1"}`}>
+            <p className="sr-only" role="status">{anuncio}</p>
+            {estado === "conectado" && socketMedios && usuario
+                ? <MediosSala key={entradaAV} socket={socketMedios} personas={personas} uid={usuario.uid} acciones={controlChat} />
+                : <div className="self-start">{controlChat}</div>}
 
-            <div>
-              <p className="sr-only" role="status">{anuncio}</p>
-              {estado === "conectado" && socketMedios && usuario && (
-                <MediosSala key={entradaAV} socket={socketMedios} personas={personas} uid={usuario.uid} />
-              )}
-            </div>
-
-            <aside className="flex min-w-0 flex-col gap-space-sm">
-              <Button variante="secondary" icono="chat" aria-expanded={chatAbierto} aria-controls="chat-sala"
-                onClick={() => { if (!chatAbierto) setSinLeer(false); setChatAbierto(!chatAbierto); }}>
-                {chatAbierto ? "Ocultar chat" : sinLeer ? "Abrir chat · mensajes nuevos" : "Abrir chat"}
-              </Button>
-              <section id="chat-sala" aria-labelledby="titulo-chat" hidden={!chatAbierto} className={tarjeta}>
-                <h2 id="titulo-chat" className="mb-2 font-headline text-xl font-semibold">Chat</h2>
-                {cursor && (
-                  <Button variante="secondary" disabled={estado !== "conectado"} cargando={cargandoHistorial} textoCargando="Cargando historial…" onClick={() => cargar(cursor)}>
-                    Cargar mensajes anteriores
-                  </Button>
-                )}
-                {cargandoHistorial && !cursor && <p role="status" className="text-sm">Cargando historial…</p>}
-                <div ref={chat} role="log" aria-label="Mensajes de la sala" tabIndex={0}
-                  className="h-64 overflow-auto rounded-lg bg-surface-container-low p-space-sm"
-                  onScroll={(event) => {
-                    const panel = event.currentTarget;
-                    cercaDelFinal.current = panel.scrollHeight - panel.scrollTop - panel.clientHeight < 48;
-                    if (cercaDelFinal.current) setHayNuevos(false);
-                  }}>
-                  {!cargandoHistorial && !errorHistorial && !mensajes.length && <p>Aún no hay mensajes. Envía el primero.</p>}
-                  {mensajes.length > 0 && (
-                    <ol className="flex flex-col gap-space-xs">
-                      {mensajes.map((mensaje) => {
-                        const propio = mensaje.uid === usuario?.uid;
-                        return (
-                          <li key={mensaje.id} className={`max-w-[90%] rounded-lg p-space-sm wrap-anywhere ${propio ? "self-end bg-primary-fixed" : "self-start bg-surface-container-lowest"}`}>
-                            <p className="text-sm text-on-surface-variant">
-                              <strong>{mensaje.nombre}{propio ? " (tú)" : ""}</strong>{" · "}
-                              <time dateTime={mensaje.fecha}>{hora.format(new Date(mensaje.fecha))}</time>
-                            </p>
-                            <p className="whitespace-pre-wrap">{mensaje.texto}</p>
-                          </li>
-                        );
-                      })}
-                    </ol>
-                  )}
-                </div>
-                {hayNuevos && <Button variante="secondary" onClick={bajar}>Mensajes nuevos</Button>}
-                <form noValidate onSubmit={enviar} className="flex shrink-0 flex-col items-start gap-space-xs">
-                  <div className="w-full">
-                    <TextField ref={campo} etiqueta="Mensaje" ayuda="Presiona Enter para enviar." valor={borrador} autoComplete="off"
-                      onCambio={(valor) => { setBorrador(valor); setErrorEnvio(null); }} maxLength={1000} error={errorEnvio} />
-                  </div>
-                  <span role="status" className="sr-only">{enviando ? "Enviando mensaje…" : errorEnvio}</span>
-                  <Button type="submit" icono="send" cargando={enviando} textoCargando="Enviando…"
-                    disabled={estado !== "conectado" || !borrador.trim()}>Enviar</Button>
-                </form>
-              </section>
-
-              <section className={tarjeta} aria-labelledby="titulo-participantes">
-                <div className="flex items-baseline justify-between gap-space-xs">
-                  <h2 id="titulo-participantes" className="font-headline text-xl font-semibold">Participantes</h2>
-                  <p role="status" className="text-sm tabular-nums text-on-surface-variant">
-                    {estado === "cargando" ? "Cargando…" : personas.length ? `${personas.length} en la sala` : "Sin participantes"}
-                  </p>
-                </div>
-                <ul className="mt-2 max-h-[168px] space-y-1 overflow-y-auto">
-                  {personas.map((persona) => (
-                    <li key={persona.uid} className="flex items-center gap-space-xs rounded-lg bg-surface-container-low px-space-sm py-1.5 wrap-anywhere">
-                      <span className="h-2 w-2 shrink-0 rounded-full bg-secondary" aria-hidden="true" />
-                      <span className="truncate">{persona.nombre}{persona.uid === usuario?.uid ? " (tú)" : ""}</span>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-
-              {sala.anfitrion && (
-                <section className={tarjeta} aria-labelledby="titulo-anfitrion">
-                  <h2 id="titulo-anfitrion" className="mb-3 font-headline text-xl font-semibold">Acciones del anfitrión</h2>
-                  <div className="flex flex-wrap gap-space-xs">
-                    <Button variante="secondary" icono="edit" onClick={() => setModal("editar")}>Editar nombre</Button>
-                    <Button variante="secondary" icono="delete" className="text-error" onClick={() => setModal("eliminar")}>Eliminar sala</Button>
-                  </div>
-                </section>
-              )}
-            </aside>
+            {escritorio && chatAbierto && (
+              <aside aria-label="Panel de chat" className="col-start-2 row-start-1 min-h-0 rounded-[12px] border border-outline-variant bg-surface-container-low">
+                {panelChat}
+              </aside>
+            )}
           </div>
         )}
       </div>
 
+      {!escritorio && <Modal abierto={chatAbierto} onCerrar={cerrarChat} tituloId="titulo-chat">{panelChat}</Modal>}
       <ModalRenombrarSala sala={modal === "editar" ? datosModal : null} onCerrar={() => setModal(null)} onGuardada={() => {}} />
       <ModalEliminarSala sala={modal === "eliminar" ? datosModal : null} onCerrar={() => setModal(null)} onEliminada={() => navegar("/dashboard", { replace: true })} />
     </div>

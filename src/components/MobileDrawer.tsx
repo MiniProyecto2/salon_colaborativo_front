@@ -65,7 +65,7 @@ export default function MobileDrawer({ abierto, onCerrar, origenRef }: Props) {
 
   return (
     <div className="relative z-50 md:hidden">
-      <div className="fixed inset-0 bg-on-surface/40 backdrop-blur-sm" onClick={onCerrar} aria-hidden="true" />
+      <div className="fixed inset-0 bg-inverse-surface/50 backdrop-blur-sm" onClick={onCerrar} aria-hidden="true" />
       <div
         ref={panelRef}
         role="dialog"
