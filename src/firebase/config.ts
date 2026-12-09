@@ -1,5 +1,5 @@
 import { initializeApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
+import { connectAuthEmulator, getAuth } from "firebase/auth";
 import { getStorage } from "firebase/storage";
 
 const firebaseConfig = {
@@ -14,6 +14,11 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 
 export const auth = getAuth(app);
+const emulador = import.meta.env.VITE_FIREBASE_AUTH_EMULATOR_URL;
+if (import.meta.env.DEV && firebaseConfig.projectId?.startsWith("demo-")
+  && typeof emulador === "string" && /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(emulador)) {
+  connectAuthEmulator(auth, emulador);
+}
 export const storage = getStorage(app);
 
 export default app;

@@ -3,21 +3,24 @@ import type { User } from "firebase/auth";
 import { apiFetch } from "../lib/api";
 
 export function useTokenLiveKit(salaId: string, usuario: User | null) {
-  const [datos, setDatos] = useState<{ token: string; url: string } | null>(null);
-  const [error, setError] = useState(false);
+  const [resultado, setResultado] = useState<{
+    salaId: string; usuario: User; token?: string; url?: string; error: boolean;
+  } | null>(null);
 
   useEffect(() => {
     if (!usuario) return;
     let cancelado = false;
-    setError(false);
-    apiFetch<{ token: string; serverUrl: string }>(
+    apiFetch<{ token: string; serverURL: string }>(
       `/rooms/${encodeURIComponent(salaId)}/livekit-token`,
       { method: "POST" },
     )
-      .then(({ token, serverUrl }) => { if (!cancelado) setDatos({ token, url: serverUrl }); })
-      .catch(() => { if (!cancelado) setError(true); });
+      .then(({ token, serverURL }) => {
+        if (!cancelado) setResultado({ salaId, usuario, token, url: serverURL, error: false });
+      })
+      .catch(() => { if (!cancelado) setResultado({ salaId, usuario, error: true }); });
     return () => { cancelado = true; };
   }, [salaId, usuario]);
 
-  return { token: datos?.token, url: datos?.url, error };
+  const actual = resultado?.salaId === salaId && resultado.usuario === usuario ? resultado : null;
+  return { token: actual?.token, url: actual?.url, error: actual?.error ?? false };
 }
