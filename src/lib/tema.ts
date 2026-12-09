@@ -21,12 +21,12 @@ let preferencia = leerTema();
 function aplicarTema() {
   const oscuro = preferencia === "oscuro" || (preferencia === "sistema" && preferenciaSistema.matches);
   document.documentElement.dataset.tema = oscuro ? "oscuro" : "claro";
+  suscriptores.forEach(notificar => notificar());
 }
 
 function actualizarPreferencia(nueva: PreferenciaTema) {
   preferencia = nueva;
   aplicarTema();
-  suscriptores.forEach(notificar => notificar());
 }
 
 aplicarTema();
@@ -46,7 +46,7 @@ export function cambiarTema(nueva: string) {
   actualizarPreferencia(tema);
 }
 
-export const obtenerTema = () => preferencia;
+export const esTemaOscuro = () => document.documentElement.dataset.tema === "oscuro";
 
 export function suscribirTema(notificar: () => void) {
   suscriptores.add(notificar);
