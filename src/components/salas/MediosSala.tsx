@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Socket } from "socket.io-client";
-import { conectarMedios, type PersonaAV } from "../../lib/mediosSala";
+import { conectarMedios, type Participante, type PersonaAV } from "../../lib/mediosSala";
+import AvatarPerfil from "../perfil/AvatarPerfil";
 import Button from "../ui/Button";
 
-type Presencia = { uid: string; nombre: string };
 type Pistas = { audio?: MediaStreamTrack; video?: MediaStreamTrack };
 const estiloControl = "aria-pressed:border-secondary aria-pressed:bg-secondary-fixed aria-pressed:text-on-secondary-fixed";
 
@@ -26,8 +26,8 @@ function Reproductor({ pista, video, presentacion, alBloquear }: {
     : <audio ref={elemento => { ref.current = elemento; }} autoPlay aria-hidden="true" />;
 }
 
-export default function MediosSala({ socket, personas, uid, acciones }: {
-  socket: Socket; personas: Presencia[]; uid: string; acciones: ReactNode;
+export default function MediosSala({ socket, personas, uid, fotoPropia, acciones }: {
+  socket: Socket; personas: Participante[]; uid: string; fotoPropia?: string | null; acciones: ReactNode;
 }) {
   const [lista, setLista] = useState<PersonaAV[]>([]);
   const [remotas, setRemotas] = useState<Record<string, Pistas>>({});
@@ -157,7 +157,11 @@ export default function MediosSala({ socket, personas, uid, acciones }: {
                       : personas.length === 2 ? "min-h-44 bg-[#45464e]" : "aspect-video min-h-36 bg-[#45464e]"}`}>
               {video && (cam || pantalla)
                 ? <Reproductor pista={video} video presentacion={pantalla} />
-                : <span aria-hidden="true" className={`grid place-items-center rounded-full bg-media-acento font-headline text-media-en-acento ${presentadorUid && !pantalla ? "size-10 text-base" : "size-20 text-2xl sm:size-24 sm:text-3xl"}`}>{persona.nombre.split(" ").slice(0, 2).map(p => p[0]).join("").toUpperCase()}</span>}
+                : <AvatarPerfil foto={propio && fotoPropia !== undefined ? fotoPropia : persona.photoURL}
+                    nombre={persona.nombre} redondo
+                    className={presentadorUid && !pantalla
+                      ? "size-12 text-base! [&_.material-symbols-outlined]:text-2xl"
+                      : "size-20 sm:size-24"} />}
               {!propio && !silencio && sesiones.map(p => {
                 const pista = remotas[p.id]?.audio;
                 return pista && p.mic ? <Reproductor key={p.id} pista={pista} alBloquear={setAudioBloqueado} /> : null;

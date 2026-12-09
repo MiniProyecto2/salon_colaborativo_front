@@ -14,6 +14,7 @@ import { useAvisos } from "../hooks/useAvisos";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { useSesion } from "../hooks/useSesion";
+import type { Participante } from "../lib/mediosSala";
 import { mostrarSala, URL_TIEMPO_REAL, type SalaApi } from "../lib/salas";
 
 const ERROR_CONEXION = "No pudimos conectarte a la sala. Revisa tu conexión e inténtalo de nuevo.";
@@ -22,9 +23,8 @@ const ERROR_ENVIO = "No pudimos enviar el mensaje. Revisa tu conexión e intént
 const hora = new Intl.DateTimeFormat("es-CO", { hour: "2-digit", minute: "2-digit" });
 
 type SalaActiva = SalaApi & { anfitrion: boolean };
-type Participante = { uid: string; nombre: string };
 type Cursor = { id: string; seconds: number; nanoseconds: number };
-type Mensaje = Participante & { id: string; texto: string; fecha: string; cursor: Cursor };
+type Mensaje = Pick<Participante, "uid" | "nombre"> & { id: string; texto: string; fecha: string; cursor: Cursor };
 type Pagina = { mensajes: Mensaje[]; hayAnteriores: boolean };
 type Historial = { pagina?: Pagina | null; error?: string };
 
@@ -35,7 +35,7 @@ function ordenar(actuales: Mensaje[], nuevos: Mensaje[]) {
 }
 
 function InteriorSala({ id }: { id: string }) {
-  const { usuario } = useSesion();
+  const { usuario, perfil } = useSesion();
   const { mostrar } = useAvisos();
   const navegar = useNavigate();
   const [sala, setSala] = useState<SalaActiva | null>(null);
@@ -338,7 +338,8 @@ function InteriorSala({ id }: { id: string }) {
           <div className={`grid min-w-0 flex-1 grid-rows-[minmax(min-content,1fr)_auto] gap-space-sm lg:gap-space-md ${escritorio && chatAbierto ? "lg:grid-cols-[minmax(0,1fr)_300px]" : "grid-cols-1"}`}>
             <p className="sr-only" role="status">{anuncio}</p>
             {estado === "conectado" && socketMedios && usuario
-                ? <MediosSala key={entradaAV} socket={socketMedios} personas={personas} uid={usuario.uid} acciones={controlChat} />
+                ? <MediosSala key={entradaAV} socket={socketMedios} personas={personas} uid={usuario.uid}
+                    fotoPropia={perfil?.photoURL} acciones={controlChat} />
                 : <div className="self-start">{controlChat}</div>}
 
             {escritorio && chatAbierto && (
