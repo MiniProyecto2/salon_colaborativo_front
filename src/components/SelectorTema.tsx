@@ -1,15 +1,20 @@
 import { useSyncExternalStore } from "react";
-import { cambiarTema, obtenerTema, suscribirTema } from "../lib/tema";
+import { cambiarTema, esTemaOscuro, suscribirTema } from "../lib/tema";
+import Icon from "./Icon";
 
 export default function SelectorTema() {
-  const tema = useSyncExternalStore(suscribirTema, obtenerTema);
+  const oscuro = useSyncExternalStore(suscribirTema, esTemaOscuro);
 
   return (
-    <select aria-label="Tema de apariencia" value={tema} onChange={evento => cambiarTema(evento.target.value)}
-      className="min-h-11 shrink-0 rounded-lg border border-outline bg-surface-container-lowest px-2 text-sm text-on-surface hover:bg-surface-container-low">
-      <option value="sistema">Sistema</option>
-      <option value="claro">Claro</option>
-      <option value="oscuro">Oscuro</option>
-    </select>
+    <button type="button" role="switch" aria-label="Modo oscuro" aria-checked={oscuro}
+      title={oscuro ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
+      onClick={() => cambiarTema(oscuro ? "claro" : "oscuro")}
+      className="inline-flex min-h-11 shrink-0 items-center rounded-full">
+      <span className="relative grid h-9 w-[4.25rem] grid-cols-2 items-center justify-items-center rounded-full border border-outline bg-surface-container-high px-0.5">
+        <span aria-hidden="true" className={`absolute left-0.5 top-0.5 size-7 rounded-full bg-primary transition-transform ${oscuro ? "translate-x-8" : ""}`} />
+        <Icon name="light_mode" className={`relative text-[18px] ${oscuro ? "text-on-surface-variant" : "text-on-primary"}`} />
+        <Icon name="dark_mode" className={`relative text-[18px] ${oscuro ? "text-on-primary" : "text-on-surface-variant"}`} />
+      </span>
+    </button>
   );
 }
