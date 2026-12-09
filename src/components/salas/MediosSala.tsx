@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Socket } from "socket.io-client";
-import { conectarMedios, type Participante, type PersonaAV } from "../../lib/mediosSala";
+import { conectarMedios, type CanalMedios, type Participante, type PersonaAV } from "../../lib/mediosSala";
 import AvatarPerfil from "../perfil/AvatarPerfil";
 import Button from "../ui/Button";
 
-type Pistas = { audio?: MediaStreamTrack; video?: MediaStreamTrack };
+type Pistas = Partial<Record<CanalMedios, MediaStreamTrack>>;
 const estiloControl = "aria-pressed:border-secondary aria-pressed:bg-secondary-fixed aria-pressed:text-on-secondary-fixed";
 
 function Reproductor({ pista, video, presentacion, alBloquear }: {
@@ -15,11 +15,11 @@ function Reproductor({ pista, video, presentacion, alBloquear }: {
     const elemento = ref.current;
     if (!elemento) return;
     elemento.srcObject = new MediaStream([pista]);
-    if (!video) void elemento.play().catch(error => {
+    void elemento.play().catch(error => {
       if (error instanceof DOMException && error.name === "NotAllowedError") alBloquear?.(true);
     });
     return () => { elemento.srcObject = null; };
-  }, [pista, video, alBloquear]);
+  }, [pista, alBloquear]);
   return video
     ? <video ref={elemento => { ref.current = elemento; }} autoPlay muted playsInline
         className={`absolute inset-0 h-full w-full ${presentacion ? "object-contain" : "object-cover"}`} aria-hidden="true" />
@@ -31,11 +31,11 @@ export default function MediosSala({ socket, personas, uid, fotoPropia, acciones
 }) {
   const [lista, setLista] = useState<PersonaAV[]>([]);
   const [remotas, setRemotas] = useState<Record<string, Pistas>>({});
-  const [locales, setLocales] = useState<{ audio?: MediaStreamTrack; video?: MediaStreamTrack; pantalla?: MediaStreamTrack }>({});
+  const [locales, setLocales] = useState<Pistas>({});
   const [listo, setListo] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [silencio, setSilencio] = useState(false);
-  const [audioBloqueado, setAudioBloqueado] = useState(false);
+  const [reproduccionBloqueada, setReproduccionBloqueada] = useState(false);
   const [aviso, setAviso] = useState("");
   const sesion = useRef<ReturnType<typeof conectarMedios> | null>(null);
   const cuadricula = useRef<HTMLDivElement>(null);
@@ -51,8 +51,8 @@ export default function MediosSala({ socket, personas, uid, fotoPropia, acciones
         const ids = new Set(personasAV.map(({ id }) => id));
         setRemotas(prev => Object.fromEntries(Object.entries(prev).filter(([id]) => ids.has(id))));
       },
-      pista: (id, track) => setRemotas(prev => ({
-        ...prev, [id]: { ...prev[id], [track.kind]: track },
+      pista: (id, canal, track) => setRemotas(prev => ({
+        ...prev, [id]: { ...prev[id], [canal]: track },
       })),
       listo: () => setListo(true),
       error: setAviso,
@@ -67,43 +67,91 @@ export default function MediosSala({ socket, personas, uid, fotoPropia, acciones
   }, [socket]);
 
   async function cambiar(tipo: "audio" | "video" | "pantalla") {
-    const conexion = sesion.current;
-    if (!conexion || ocupado) return;
+    const actual = sesion.current;
+    if (!actual || ocupado) return;
+    const conexion = actual;
     setOcupado(true);
     setAviso("");
-    const actualizar = async (pista?: MediaStreamTrack) => {
+    function reemplazar(canal: CanalMedios, pista?: MediaStreamTrack) {
+      const anterior = pistas.current[canal];
+      if (anterior) {
+        anterior.onended = null;
+        anterior.stop();
+      }
+      if (pista) pistas.current[canal] = pista;
+      else delete pistas.current[canal];
+    }
+
+    function publicar() {
+      const activas = { ...pistas.current };
+      setLocales(activas);
+      return conexion.publicar(activas);
+    }
+
+    async function detenerPresentacion() {
+      if (sesion.current !== conexion) return;
+      reemplazar("pantalla");
+      reemplazar("audioPantalla");
+      setAviso("");
+      await publicar();
+      await conexion.estado({ pantalla: false, audioPantalla: false });
+    }
+
+    async function actualizarDispositivo(canal: "audio" | "video", pista?: MediaStreamTrack) {
       if (sesion.current !== conexion) { pista?.stop(); return; }
-      const anterior = pistas.current[tipo];
-      if (anterior) anterior.onended = null;
-      anterior?.stop();
-      if (pista) {
-        pistas.current[tipo] = pista;
-        pista.onended = () => { if (pistas.current[tipo] === pista) void actualizar(); };
-      } else delete pistas.current[tipo];
-      setLocales({ ...pistas.current });
-      const entrada = tipo === "audio" ? "audio" : "video";
-      await conexion.publicar(entrada, pistas.current[entrada === "audio" ? "audio" : "pantalla"]
-        ?? (entrada === "video" ? pistas.current.video : undefined) ?? null);
-      await conexion.estado({ [tipo === "audio" ? "mic" : tipo === "video" ? "cam" : "pantalla"]: Boolean(pista) });
-    };
+      reemplazar(canal, pista);
+      if (pista) pista.onended = () => {
+        if (pistas.current[canal] === pista) void actualizarDispositivo(canal);
+      };
+      await publicar();
+      await conexion.estado({ [canal === "audio" ? "mic" : "cam"]: Boolean(pista) });
+    }
+
     try {
-      if (pistas.current[tipo]) await actualizar();
-      else {
-        const stream = tipo === "pantalla"
-          ? await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false })
-          : await navigator.mediaDevices.getUserMedia({ [tipo]: true });
-        const [pista] = stream.getTracks();
-        if (!pista) return;
-        if (tipo === "pantalla") {
-          const permitido = await conexion.estado({ pantalla: true });
-          if (!permitido || pista.readyState === "ended") {
-            pista.stop();
-            void conexion.estado({ pantalla: false });
-            if (sesion.current === conexion) setAviso("No se inició la presentación. Solo puede presentar una persona a la vez.");
-            return;
-          }
+      if (tipo !== "pantalla") {
+        if (pistas.current[tipo]) await actualizarDispositivo(tipo);
+        else {
+          const stream = await navigator.mediaDevices.getUserMedia({ [tipo]: true });
+          await actualizarDispositivo(tipo, stream.getTracks()[0]);
         }
-        await actualizar(pista);
+      } else if (pistas.current.pantalla) {
+        await detenerPresentacion();
+      } else {
+        const opciones: DisplayMediaStreamOptions & { windowAudio: "window"; selfBrowserSurface: "exclude" } = {
+          video: { width: { ideal: 1280, max: 1920 }, height: { ideal: 720, max: 1080 }, frameRate: { ideal: 20, max: 30 } },
+          audio: true,
+          windowAudio: "window",
+          selfBrowserSurface: "exclude",
+        };
+        const stream = await navigator.mediaDevices.getDisplayMedia(opciones);
+        const [video] = stream.getVideoTracks();
+        const audio = stream.getAudioTracks().find(pista => pista.readyState === "live");
+        if (!video || sesion.current !== conexion) {
+          stream.getTracks().forEach(pista => pista.stop());
+          return;
+        }
+        const aceptado = await conexion.estado({ pantalla: true, audioPantalla: Boolean(audio) });
+        if (!aceptado || video.readyState === "ended" || sesion.current !== conexion) {
+          stream.getTracks().forEach(pista => pista.stop());
+          if (sesion.current === conexion) {
+            void conexion.estado({ pantalla: false, audioPantalla: false });
+            setAviso("No se inició la presentación. Revisa la conexión a la sala y vuelve a intentarlo.");
+          }
+          return;
+        }
+        reemplazar("pantalla", video);
+        reemplazar("audioPantalla", audio);
+        video.onended = () => { if (pistas.current.pantalla === video) void detenerPresentacion(); };
+        if (audio) {
+          audio.onended = () => {
+            if (sesion.current !== conexion || pistas.current.audioPantalla !== audio) return;
+            reemplazar("audioPantalla");
+            void publicar();
+            void conexion.estado({ audioPantalla: false });
+            setAviso("La pantalla sigue compartida sin audio.");
+          };
+        } else setAviso("Compartes solo video. Elige una pestaña o ventana compatible y activa la opción de compartir audio en el navegador.");
+        await publicar();
       }
     } catch (error) {
       if (sesion.current !== conexion) return;
@@ -117,54 +165,73 @@ export default function MediosSala({ socket, personas, uid, fotoPropia, acciones
     }
   }
 
-  const presentador = lista.find(p => p.pantalla && p.id !== socket.id);
-  const presentadorUid = locales.pantalla ? uid : presentador?.uid;
+  const presentaciones = lista
+    .filter(p => p.pantalla && p.id !== socket.id)
+    .map(p => ({
+      id: p.id, nombre: p.nombre,
+      video: p.mediosSeparados ? remotas[p.id]?.pantalla : remotas[p.id]?.video,
+      audio: p.audioPantalla ? remotas[p.id]?.audioPantalla : undefined,
+    }));
+  if (locales.pantalla) {
+    presentaciones.unshift({ id: "local", nombre: "Tu pantalla", video: locales.pantalla, audio: undefined });
+  }
+  const hayPresentacion = presentaciones.length > 0;
   const compatible = typeof RTCPeerConnection !== "undefined";
-  const columnas = presentadorUid ? "grid-cols-2 md:grid-cols-3 xl:grid-cols-4" : personas.length <= 1 ? "grid-cols-1" : personas.length <= 4
+  const columnas = hayPresentacion ? "grid-cols-2 md:grid-cols-3 xl:grid-cols-4" : personas.length <= 1 ? "grid-cols-1" : personas.length <= 4
     ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1 sm:grid-cols-2 xl:grid-cols-3";
-  const orden = presentadorUid
-    ? [...personas.filter(p => p.uid === presentadorUid), ...personas.filter(p => p.uid !== presentadorUid)]
-    : personas;
   return (
     <>
       <section aria-label="Videollamada" className="flex min-w-0 flex-col gap-space-sm rounded-[12px] bg-inverse-surface p-space-sm text-inverse-on-surface lg:p-space-md">
         <div className="flex flex-wrap items-center justify-between gap-space-xs">
           <h2 className="inline-flex items-center gap-space-xs font-headline text-sm font-semibold">
-            <span className="material-symbols-outlined text-media-acento" aria-hidden="true">{presentadorUid ? "present_to_all" : "group"}</span>
-            {presentadorUid ? "Pantalla compartida" : "Videollamada"}
+            <span className="material-symbols-outlined text-media-acento" aria-hidden="true">{hayPresentacion ? "present_to_all" : "group"}</span>
+            {hayPresentacion ? "Pantalla compartida" : "Videollamada"}
           </h2>
           <p className="rounded-full bg-media-fondo px-3 py-1 text-sm tabular-nums">
             {personas.length} {personas.length === 1 ? "participante" : "participantes"}
           </p>
         </div>
-      <div ref={cuadricula} className={`grid flex-1 items-stretch gap-space-sm ${!presentadorUid && personas.length <= 2 ? "content-stretch" : "content-start"} ${columnas}`}>
-        {orden.map(persona => {
+      <div ref={cuadricula} className="flex min-h-0 flex-1 flex-col">
+        {hayPresentacion && (
+          <div className={`mb-space-sm grid gap-space-sm ${presentaciones.length > 1 ? "xl:grid-cols-2" : ""}`}>
+            {presentaciones.map(p => (
+              <article key={p.id} aria-label={`Pantalla compartida: ${p.nombre}`}
+                className="relative grid w-full min-w-0 aspect-video place-items-center overflow-hidden rounded-[12px] border border-media-acento bg-media-fondo">
+                {p.video ? <Reproductor pista={p.video} video presentacion alBloquear={setReproduccionBloqueada} />
+                  : <p role="status" className="p-space-sm text-center text-sm">Recibiendo pantalla de {p.nombre}…</p>}
+                {p.audio && !silencio && <Reproductor pista={p.audio} alBloquear={setReproduccionBloqueada} />}
+                <span className="absolute bottom-2 left-2 max-w-[calc(100%_-_1rem)] rounded-md bg-media-fondo px-2 py-1 text-sm wrap-anywhere">{p.nombre}</span>
+              </article>
+            ))}
+          </div>
+        )}
+      <div className={`grid flex-1 items-stretch gap-space-sm ${!hayPresentacion && personas.length <= 2 ? "content-stretch" : "content-start"} ${columnas}`}>
+        {personas.map(persona => {
           const propio = persona.uid === uid;
           const sesiones = lista.filter(p => p.uid === persona.uid);
-          const remoto = sesiones.find(p => p.pantalla) ?? sesiones.find(p => p.cam) ?? sesiones[0];
+          const remoto = sesiones.find(p => p.cam && (p.mediosSeparados || !p.pantalla));
           const mic = propio ? Boolean(locales.audio) : sesiones.some(p => p.mic);
           const cam = propio ? Boolean(locales.video) : sesiones.some(p => p.cam);
-          const pantalla = propio ? Boolean(locales.pantalla) : Boolean(remoto?.pantalla);
-          const video = propio ? locales.pantalla ?? locales.video : remoto && remotas[remoto.id]?.video;
+          const pantalla = propio ? Boolean(locales.pantalla) : sesiones.some(p => p.pantalla);
+          const video = propio ? locales.video : remoto && remotas[remoto.id]?.video;
           const descripcion = `${persona.nombre}${propio ? " (tú)" : ""}, micrófono ${mic ? "encendido" : "apagado"}, cámara ${cam ? "encendida" : "apagada"}${pantalla ? ", compartiendo pantalla" : ""}`;
           return (
             <article key={persona.uid} aria-label={descripcion}
               className={`relative flex min-w-0 items-center justify-center overflow-hidden rounded-[12px] border
                 ${pantalla || (video && cam) ? "border-media-acento" : "border-[#5d5e66]"}
-                ${pantalla ? "col-span-full aspect-video bg-media-fondo"
-                  : presentadorUid ? "aspect-[4/3] bg-[#45464e] md:max-h-36"
+                ${hayPresentacion ? "aspect-[4/3] bg-[#45464e] md:max-h-36"
                     : personas.length === 1 ? "min-h-64 bg-[#45464e]"
                       : personas.length === 2 ? "min-h-44 bg-[#45464e]" : "aspect-video min-h-36 bg-[#45464e]"}`}>
-              {video && (cam || pantalla)
-                ? <Reproductor pista={video} video presentacion={pantalla} />
+              {video && cam
+                ? <Reproductor pista={video} video alBloquear={setReproduccionBloqueada} />
                 : <AvatarPerfil foto={propio && fotoPropia !== undefined ? fotoPropia : persona.photoURL}
                     nombre={persona.nombre} redondo
-                    className={presentadorUid && !pantalla
+                    className={hayPresentacion
                       ? "size-12 text-base! [&_.material-symbols-outlined]:text-2xl"
                       : "size-20 sm:size-24"} />}
               {!propio && !silencio && sesiones.map(p => {
                 const pista = remotas[p.id]?.audio;
-                return pista && p.mic ? <Reproductor key={p.id} pista={pista} alBloquear={setAudioBloqueado} /> : null;
+                return pista && p.mic ? <Reproductor key={p.id} pista={pista} alBloquear={setReproduccionBloqueada} /> : null;
               })}
               <div className="absolute inset-x-3 bottom-3 flex w-fit max-w-[calc(100%_-_1.5rem)] flex-wrap items-center gap-space-xs rounded-md bg-media-fondo px-3 py-2 text-sm text-inverse-on-surface">
                 <span className="min-w-0 break-words">{persona.nombre}{propio ? " (tú)" : ""}</span>
@@ -176,11 +243,12 @@ export default function MediosSala({ socket, personas, uid, fotoPropia, acciones
           );
         })}
       </div>
+      </div>
       {!soportaMedios && <p className="text-sm">La cámara y el micrófono requieren un navegador compatible y una conexión HTTPS.</p>}
       <p id="estado-presentacion" role="status" className="text-sm empty:sr-only">
-        {!soportaPantalla ? "Este navegador no permite compartir pantalla."
-          : locales.pantalla ? "Estás compartiendo pantalla. Vuelve a pulsar el control para detener la presentación."
-            : presentador ? `${presentador.nombre} está compartiendo pantalla.` : ""}
+        {locales.pantalla ? "Estás compartiendo pantalla. Vuelve a pulsar Pantalla para detener la presentación."
+          : !soportaPantalla ? "Puedes ver lo que comparten los demás. Este navegador no permite iniciar una presentación."
+            : ""}
       </p>
       <p role="status" className="text-sm empty:sr-only">{aviso || (!compatible ? "Este navegador no admite videollamadas. El chat sigue disponible."
         : !listo ? "Preparando audio y video…" : "")}</p>
@@ -194,7 +262,7 @@ export default function MediosSala({ socket, personas, uid, fotoPropia, acciones
         <Button variante="secondary" className={estiloControl} icono={locales.video ? "videocam" : "videocam_off"} aria-pressed={Boolean(locales.video)}
           disabled={!listo || !soportaMedios} aria-busy={ocupado} onClick={() => void cambiar("video")}>Cámara</Button>
         <Button variante="secondary" className={estiloControl} icono="screen_share" aria-label="Compartir pantalla" aria-pressed={Boolean(locales.pantalla)} aria-describedby="estado-presentacion"
-          disabled={!listo || !soportaPantalla || Boolean(presentador && !locales.pantalla)}
+          disabled={!listo || !soportaPantalla}
           aria-busy={ocupado} onClick={() => void cambiar("pantalla")}>
           <span className="sm:hidden">Pantalla</span><span className="hidden sm:inline">Compartir pantalla</span>
         </Button>
@@ -202,11 +270,12 @@ export default function MediosSala({ socket, personas, uid, fotoPropia, acciones
           aria-label="Audio de los demás: silenciar" aria-pressed={silencio}
           onClick={() => setSilencio(valor => !valor)}><span className="sm:hidden">Audio</span><span className="hidden sm:inline">Silenciar audio</span></Button>
         {acciones}
-        {audioBloqueado && !silencio && (
+        {reproduccionBloqueada && (
           <Button variante="secondary" className="col-span-full" onClick={() => {
-            const audios = [...(cuadricula.current?.querySelectorAll("audio") ?? [])];
-            void Promise.all(audios.map(audio => audio.play())).then(() => setAudioBloqueado(false), () => setAudioBloqueado(true));
-          }}>Reproducir audio recibido</Button>
+            const reproductores = [...(cuadricula.current?.querySelectorAll<HTMLMediaElement>("audio, video") ?? [])];
+            void Promise.all(reproductores.map(reproductor => reproductor.play())).then(
+              () => setReproduccionBloqueada(false), () => setReproduccionBloqueada(true));
+          }}>Reproducir audio y video</Button>
         )}
         </div>
       </footer>

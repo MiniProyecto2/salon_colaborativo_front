@@ -8,7 +8,7 @@
 | US-09 | Cuadrícula adaptable con nombres, avatares de iniciales, estados AV y anuncios de entrada y salida. | Capturas en computador y móvil, recorrido con NVDA. |
 | US-12 | Activación de audio/video por separado. Al negar permisos, la sala y el chat siguen disponibles. Al salir se cierran conexiones y se detienen pistas. | Audio y video simultáneos en dispositivos distintos, permiso denegado y salida. |
 | US-13 | Cámara y micrófono apagados al entrar. Los cambios se reflejan en la cuadrícula y el servidor entrega el estado a quienes llegan después. | Validación de pistas y estados en tres dispositivos. |
-| US-14 | Una presentación por sala. La pantalla ocupa la pista de video y, al detenerla, vuelve la cámara si quedó activada. | Capturar inicio, cancelación y parada desde el navegador y desde la app. |
+| US-14 | Presentaciones simultáneas por sala. La pantalla y su audio, si el navegador lo permite, van por pistas separadas de la cámara y el micrófono. | Capturar inicio, cancelación y parada desde el navegador y desde la app. Verificar recepción móvil. |
 
 La versión navegable de referencia está en [el prototipo](Prototipo-Sprints-4-y-5.html). Las pruebas con hardware deben realizarse sobre la app integrada. El alcance de integración de estos sprints usa WebRTC P2P. La ruta de LiveKit que ya estaba en la rama remota del backend se conserva por compatibilidad.
 
@@ -27,7 +27,7 @@ La compilación y ESLint del frontend pasaron. El backend compiló y pasó la su
 | QA-05 | Dada una llamada, cuando alguien apaga un dispositivo y una tercera persona entra, entonces su pista se detiene y la nueva persona ve el estado correcto. | Estado tardío aprobado con emuladores. Falta evidencia de pistas en dispositivos. |
 | QA-06 | Dada una cámara activa, cuando su usuario comparte pantalla, entonces se ve el escritorio. Al parar desde ambos controles vuelve la cámara. | Video en tres dispositivos y sesión de 10 minutos. |
 | QA-07 | Dado un selector de pantalla abierto, cuando se cancela, entonces la cámara y la sala siguen igual. Si la función es incompatible, se explica y el botón está deshabilitado. | Capturas de ambos escenarios. |
-| QA-08 | Dado un presentador activo, cuando otro intenta presentar, entonces solo el primero mantiene la presentación. Al salir se libera el turno. | Aprobado con emuladores. |
+| QA-08 | Dado un presentador activo, cuando otro comparte, entonces se ven ambas pantallas. Al detener una, la otra sigue activa. | Estado y simultaneidad comprobados con emuladores. Falta video entre dispositivos. |
 | QA-09 | Dada la sala publicada, cuando se navega solo con teclado y NVDA, entonces se puede entrar, reconocer participantes y estados, silenciar audio recibido, presentar y salir. | Video con foco y anuncios. Adjuntar Lighthouse ≥ 90 y revisar contraste de textos, foco e íconos. |
 
 ## Evaluación heurística independiente
