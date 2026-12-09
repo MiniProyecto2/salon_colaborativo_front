@@ -74,6 +74,8 @@ export default function MediosSala({ socket, personas, uid, fotoPropia, acciones
       const anterior = pistas.current[canal];
       if (anterior) {
         anterior.onended = null;
+        anterior.onmute = null;
+        anterior.onunmute = null;
         anterior.stop();
       }
       if (pista) pistas.current[canal] = pista;
@@ -86,11 +88,11 @@ export default function MediosSala({ socket, personas, uid, fotoPropia, acciones
       return conexion.publicar(activas);
     }
 
-    async function detenerPresentacion() {
+    async function detenerPresentacion(mensaje = "") {
       if (sesion.current !== conexion) return;
       reemplazar("pantalla");
       reemplazar("audioPantalla");
-      setAviso("");
+      setAviso(mensaje);
       await publicar();
       await conexion.estado({ pantalla: false, audioPantalla: false });
     }
@@ -139,7 +141,20 @@ export default function MediosSala({ socket, personas, uid, fotoPropia, acciones
         }
         reemplazar("pantalla", video);
         reemplazar("audioPantalla", audio);
-        video.onended = () => { if (pistas.current.pantalla === video) void detenerPresentacion(); };
+        const avisoSinAudio = "Compartes solo video. Elige una pestaña o ventana compatible y activa la opción de compartir audio en el navegador.";
+        video.onmute = () => {
+          if (pistas.current.pantalla === video) {
+            setAviso("El navegador pausó la captura. Vuelve a la pestaña de la sala o a la ventana compartida para continuar.");
+          }
+        };
+        video.onunmute = () => {
+          if (pistas.current.pantalla === video) setAviso(pistas.current.audioPantalla ? "" : avisoSinAudio);
+        };
+        video.onended = () => {
+          if (pistas.current.pantalla === video) {
+            void detenerPresentacion("El navegador terminó la captura. Vuelve a pulsar Compartir pantalla para iniciarla de nuevo.");
+          }
+        };
         if (audio) {
           audio.onended = () => {
             if (sesion.current !== conexion || pistas.current.audioPantalla !== audio) return;
@@ -148,7 +163,7 @@ export default function MediosSala({ socket, personas, uid, fotoPropia, acciones
             void conexion.estado({ audioPantalla: false });
             setAviso("La pantalla sigue compartida sin audio.");
           };
-        } else setAviso("Compartes solo video. Elige una pestaña o ventana compatible y activa la opción de compartir audio en el navegador.");
+        } else setAviso(avisoSinAudio);
         await publicar();
       }
     } catch (error) {
