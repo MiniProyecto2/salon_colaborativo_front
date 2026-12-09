@@ -3,27 +3,25 @@ import type { Socket } from "socket.io-client";
 import { conectarMedios, type CanalMedios, type Participante, type PersonaAV } from "../../lib/mediosSala";
 import AvatarPerfil from "../perfil/AvatarPerfil";
 import Button from "../ui/Button";
+import VideoSala from "./VideoSala";
 
 type Pistas = Partial<Record<CanalMedios, MediaStreamTrack>>;
 const estiloControl = "aria-pressed:border-secondary aria-pressed:bg-secondary-fixed aria-pressed:text-on-secondary-fixed";
 
-function Reproductor({ pista, video, presentacion, alBloquear }: {
-  pista: MediaStreamTrack; video?: boolean; presentacion?: boolean; alBloquear?: (bloqueado: boolean) => void;
+function AudioSala({ pista, alBloquear }: {
+  pista: MediaStreamTrack; alBloquear: (bloqueado: boolean) => void;
 }) {
-  const ref = useRef<HTMLMediaElement>(null);
+  const ref = useRef<HTMLAudioElement>(null);
   useEffect(() => {
     const elemento = ref.current;
     if (!elemento) return;
     elemento.srcObject = new MediaStream([pista]);
     void elemento.play().catch(error => {
-      if (error instanceof DOMException && error.name === "NotAllowedError") alBloquear?.(true);
+      if (error instanceof DOMException && error.name === "NotAllowedError") alBloquear(true);
     });
     return () => { elemento.srcObject = null; };
   }, [pista, alBloquear]);
-  return video
-    ? <video ref={elemento => { ref.current = elemento; }} autoPlay muted playsInline
-        className={`absolute inset-0 h-full w-full ${presentacion ? "object-contain" : "object-cover"}`} aria-hidden="true" />
-    : <audio ref={elemento => { ref.current = elemento; }} autoPlay aria-hidden="true" />;
+  return <audio ref={ref} autoPlay aria-hidden="true" />;
 }
 
 export default function MediosSala({ socket, personas, uid, fotoPropia, acciones }: {
@@ -196,16 +194,15 @@ export default function MediosSala({ socket, personas, uid, fotoPropia, acciones
           <div className={`mb-space-sm grid gap-space-sm ${presentaciones.length > 1 ? "xl:grid-cols-2" : ""}`}>
             {presentaciones.map(p => (
               <article key={p.id} aria-label={`Pantalla compartida: ${p.nombre}`}
-                className="relative grid w-full min-w-0 aspect-video place-items-center overflow-hidden rounded-[12px] border border-media-acento bg-media-fondo">
-                {p.video ? <Reproductor pista={p.video} video presentacion alBloquear={setReproduccionBloqueada} />
+                className="relative grid w-full min-w-0 aspect-video place-items-center overflow-hidden rounded-[12px] border border-media-acento bg-media-fondo lg:max-h-[max(16rem,calc(100dvh_-_14rem))]">
+                {p.video ? <VideoSala key={p.video.id} pista={p.video} audio={p.audio} presentacion silencio={silencio} />
                   : <p role="status" className="p-space-sm text-center text-sm">Recibiendo pantalla de {p.nombre}…</p>}
-                {p.audio && !silencio && <Reproductor pista={p.audio} alBloquear={setReproduccionBloqueada} />}
                 <span className="absolute bottom-2 left-2 max-w-[calc(100%_-_1rem)] rounded-md bg-media-fondo px-2 py-1 text-sm wrap-anywhere">{p.nombre}</span>
               </article>
             ))}
           </div>
         )}
-      <div className={`grid flex-1 items-stretch gap-space-sm ${!hayPresentacion && personas.length <= 2 ? "content-stretch" : "content-start"} ${columnas}`}>
+      <div className={`grid items-stretch gap-space-sm ${hayPresentacion ? "content-start" : "flex-1"} ${!hayPresentacion && personas.length <= 2 ? "content-stretch" : "content-start"} ${columnas}`}>
         {personas.map(persona => {
           const propio = persona.uid === uid;
           const sesiones = lista.filter(p => p.uid === persona.uid);
@@ -217,13 +214,14 @@ export default function MediosSala({ socket, personas, uid, fotoPropia, acciones
           const descripcion = `${persona.nombre}${propio ? " (tú)" : ""}, micrófono ${mic ? "encendido" : "apagado"}, cámara ${cam ? "encendida" : "apagada"}${pantalla ? ", compartiendo pantalla" : ""}`;
           return (
             <article key={persona.uid} aria-label={descripcion}
-              className={`relative flex min-w-0 items-center justify-center overflow-hidden rounded-[12px] border
+              className={`relative flex w-full min-w-0 items-center justify-center overflow-hidden rounded-[12px] border
                 ${pantalla || (video && cam) ? "border-media-acento" : "border-[#5d5e66]"}
-                ${hayPresentacion ? "aspect-[4/3] bg-[#45464e] md:max-h-36"
+                ${hayPresentacion ? "h-32 bg-[#45464e] sm:h-36"
                     : personas.length === 1 ? "min-h-64 bg-[#45464e]"
                       : personas.length === 2 ? "min-h-44 bg-[#45464e]" : "aspect-video min-h-36 bg-[#45464e]"}`}>
               {video && cam
-                ? <Reproductor pista={video} video alBloquear={setReproduccionBloqueada} />
+                ? <VideoSala key={video.id} pista={video} />
+                : cam && (propio || remoto) ? <p role="status" className="px-2 text-center text-sm">Esperando cámara…</p>
                 : <AvatarPerfil foto={propio && fotoPropia !== undefined ? fotoPropia : persona.photoURL}
                     nombre={persona.nombre} redondo
                     className={hayPresentacion
@@ -231,13 +229,13 @@ export default function MediosSala({ socket, personas, uid, fotoPropia, acciones
                       : "size-20 sm:size-24"} />}
               {!propio && !silencio && sesiones.map(p => {
                 const pista = remotas[p.id]?.audio;
-                return pista && p.mic ? <Reproductor key={p.id} pista={pista} alBloquear={setReproduccionBloqueada} /> : null;
+                return pista && p.mic ? <AudioSala key={p.id} pista={pista} alBloquear={setReproduccionBloqueada} /> : null;
               })}
-              <div className="absolute inset-x-3 bottom-3 flex w-fit max-w-[calc(100%_-_1.5rem)] flex-wrap items-center gap-space-xs rounded-md bg-media-fondo px-3 py-2 text-sm text-inverse-on-surface">
-                <span className="min-w-0 break-words">{persona.nombre}{propio ? " (tú)" : ""}</span>
+              <div className={`pointer-events-none absolute inset-x-2 bottom-2 flex flex-wrap items-center gap-1 rounded-md bg-media-fondo px-2 py-1 text-sm text-inverse-on-surface ${hayPresentacion ? "" : "right-auto max-w-[calc(100%_-_1rem)]"}`}>
+                <span className={hayPresentacion ? "w-full truncate" : "min-w-0 break-words"} title={persona.nombre}>{persona.nombre}{propio ? " (tú)" : ""}</span>
                 <span className="material-symbols-outlined" aria-hidden="true">{mic ? "mic" : "mic_off"}</span>
                 <span className="material-symbols-outlined" aria-hidden="true">{cam ? "videocam" : "videocam_off"}</span>
-                {pantalla && <span className="rounded-full bg-media-acento px-2 py-0.5 text-media-en-acento">Presentando</span>}
+                {pantalla && <span className="rounded-full bg-media-acento px-2 py-0.5 text-media-en-acento">{hayPresentacion ? "Pantalla" : "Presentando"}</span>}
               </div>
             </article>
           );
