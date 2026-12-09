@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prototipo de sala · Sprints 4 y 5</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f5f9;color:#18243a;font:1rem system-ui,sans-serif}main{max-width:65rem;margin:auto;padding:1.25rem}h1,h2,p{margin:.4rem 0 .85rem}.controles{display:flex;flex-wrap:wrap;gap:.5rem;margin:1rem 0}.controles label{align-self:center}button,select{font:inherit;padding:.55rem .85rem;border:1px solid #52647b;border-radius:.5rem;background:white;color:#18243a}button[aria-pressed=true]{background:#234e74;color:white}button:disabled{opacity:.65}:focus-visible{outline:3px solid #245a99;outline-offset:3px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:.75rem}.grid:has(article:only-child){max-width:30rem}article{border:1px solid #a6b7c8;border-radius:.65rem;background:#fff;overflow:hidden}.vista{aspect-ratio:16/9;display:grid;place-items:center;background:#dbe8f5;font-size:1.5rem;font-weight:650;text-align:center;padding:.5rem}article p{padding:.6rem .75rem;margin:0}#estado{min-height:1.5rem}
+</style>
+<main>
+<h1>Sala de estudio</h1>
+<p>Prototipo navegable. Los medios y los permisos se simulan.</p>
+<div class="controles" role="group" aria-label="Controles de la sala">
+  <label for="cantidad">Participantes</label>
+  <select id="cantidad">
+    <option value="1">1 participante</option><option value="2" selected>2 participantes</option>
+    <option value="4">4 participantes</option><option value="6">6 participantes</option>
+  </select>
+  <button id="mic" aria-pressed="false">Micrófono</button>
+  <button id="cam" aria-pressed="false">Cámara</button>
+  <button id="pantalla" aria-pressed="false" aria-describedby="estado">Compartir pantalla</button>
+  <button id="permiso" aria-pressed="false">Simular permiso denegado</button>
+  <button id="soporte" aria-pressed="false">Simular navegador sin presentación</button>
+</div>
+<p id="estado" role="status"></p>
+<h2>Participantes en la sala</h2>
+<div id="cuadricula" class="grid"></div>
+</main>
+<script>
+const controles = Object.fromEntries(['cantidad','mic','cam','pantalla','permiso','soporte','estado','cuadricula'].map(id => [id, document.getElementById(id)]));
+const personas = ['Ana (tú)', 'Luis', 'Sara', 'Juan', 'Elena', 'Daniel'];
+const estado = {mic:false,cam:false,pantalla:false,permiso:false,soporte:false};
+function render() {
+  for (const [clave, activo] of Object.entries(estado)) controles[clave].setAttribute('aria-pressed', String(activo));
+  controles.pantalla.disabled = estado.soporte;
+  controles.cuadricula.replaceChildren(...personas.slice(0, Number(controles.cantidad.value)).map((nombre, i) => {
+    const tarjeta = document.createElement('article');
+    const vista = document.createElement('div');
+    const etiqueta = document.createElement('p');
+    vista.className = 'vista';
+    const mic = i === 0 && estado.mic;
+    const cam = i === 0 && estado.cam;
+    const pantalla = i === 0 && estado.pantalla;
+    vista.textContent = pantalla ? 'Vista de pantalla' : cam ? 'Vista de cámara' : nombre[0];
+    etiqueta.textContent = `${nombre} · Micrófono ${mic ? 'encendido' : 'apagado'} · Cámara ${cam ? 'encendida' : 'apagada'}${pantalla ? ' · Presentando' : ''}`;
+    tarjeta.append(vista, etiqueta);
+    return tarjeta;
+  }));
+}
+let cantidadAnterior = Number(controles.cantidad.value);
+controles.cantidad.addEventListener('change', () => {
+  const cantidad = Number(controles.cantidad.value);
+  const diferencia = personas.slice(Math.min(cantidad, cantidadAnterior), Math.max(cantidad, cantidadAnterior));
+  controles.estado.textContent = diferencia.map(nombre => `${nombre} ${cantidad > cantidadAnterior ? 'entró' : 'salió'} de la sala.`).join(' ');
+  cantidadAnterior = cantidad;
+  render();
+});
+for (const clave of Object.keys(estado)) controles[clave].addEventListener('click', () => {
+  if ((clave === 'mic' || clave === 'cam') && !estado[clave] && estado.permiso) {
+    controles.estado.textContent = 'Permiso denegado. Habilita la cámara o el micrófono en el navegador. Puedes seguir usando el chat.';
+    return;
+  }
+  estado[clave] = !estado[clave];
+  if (estado.soporte) estado.pantalla = false;
+  controles.estado.textContent = estado.soporte ? 'Este navegador no permite compartir pantalla.' :
+    estado.pantalla ? 'Estás compartiendo pantalla.' : clave === 'pantalla' ? 'Presentación detenida.' : '';
+  render();
+});
+render();
+</script>
+</html>

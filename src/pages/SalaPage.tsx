@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "re
 import { useNavigate, useParams } from "react-router-dom";
 import { io, type Socket } from "socket.io-client";
 import PantallaEnConstruccion from "../components/PantallaEnConstruccion";
+import MediosSala from "../components/salas/MediosSala";
 import RoomHeader from "../components/RoomHeader";
 import ModalEliminarSala from "../components/salas/ModalEliminarSala";
 import ModalRenombrarSala from "../components/salas/ModalRenombrarSala";
@@ -31,57 +32,6 @@ function ordenar(actuales: Mensaje[], nuevos: Mensaje[]) {
       || (a.id < b.id ? -1 : Number(a.id > b.id)));
 }
 
-function iniciales(nombre: string) {
-  return nombre.split(" ").filter(Boolean).slice(0, 2).map((s) => s[0].toUpperCase()).join("");
-}
-
-function Insignia({ activo, on, off, etiquetaOn, etiquetaOff }:
-  { activo: boolean; on: string; off: string; etiquetaOn: string; etiquetaOff: string }) {
-  return (
-    <span role="img" aria-label={activo ? etiquetaOn : etiquetaOff}
-      className={`flex h-9 w-9 items-center justify-center rounded-full border border-outline-variant bg-surface-container-lowest ${activo ? "text-on-surface" : "text-on-surface-variant"}`}>
-      <span className="material-symbols-outlined text-[20px]" aria-hidden="true">{activo ? on : off}</span>
-    </span>
-  );
-}
-
-function TarjetaPersona({ nombre, propio, mic, cam }: { nombre: string; propio: boolean; mic: boolean; cam: boolean }) {
-  return (
-    <article aria-label={`${nombre}${propio ? " (tú)" : ""}`}
-      className="relative flex aspect-video min-w-0 items-center justify-center overflow-hidden rounded-lg border border-outline-variant bg-surface-container">
-      <div role="img" aria-label={`Avatar de ${nombre}`}
-        className="flex h-16 w-16 items-center justify-center rounded-full border border-outline-variant bg-primary-fixed text-on-primary-fixed">
-        <span className="font-headline text-xl font-semibold">{iniciales(nombre)}</span>
-      </div>
-      {propio && (
-        <div className="absolute right-2.5 top-2.5 flex items-center gap-1.5">
-          <Insignia activo={mic} on="mic" off="mic_off" etiquetaOn="Micrófono encendido" etiquetaOff="Micrófono apagado" />
-          <Insignia activo={cam} on="videocam" off="videocam_off" etiquetaOn="Cámara encendida" etiquetaOff="Cámara apagada" />
-        </div>
-      )}
-      <div className="absolute bottom-2.5 left-2.5 inline-flex max-w-[80%] items-center gap-1.5 rounded-md border border-outline-variant bg-surface-container-lowest px-space-xs py-0.5">
-        <span className="h-2 w-2 shrink-0 rounded-full bg-secondary" aria-hidden="true" />
-        <span className="truncate font-label text-sm text-on-surface">{nombre}{propio ? " (tú)" : ""}</span>
-      </div>
-    </article>
-  );
-}
-
-function BotonDock({ activo, icono, texto, onClick, punto, ancho = "sm:w-[88px]" }:
-  { activo: boolean; icono: string; texto: string; onClick?: () => void; punto?: boolean; ancho?: string }) {
-  const estilo = activo
-    ? "bg-secondary text-on-secondary hover:bg-on-secondary-fixed-variant"
-    : "border border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container-low";
-  return (
-    <button type="button" onClick={onClick} aria-pressed={activo}
-      className={`relative flex h-14 min-w-[64px] flex-1 flex-col items-center justify-center gap-0.5 rounded-md px-2 transition-colors sm:flex-none ${ancho} ${estilo}`}>
-      {punto && <span aria-label="Mensajes sin leer" className="absolute right-3 top-1.5 h-2.5 w-2.5 rounded-full bg-primary ring-2 ring-surface-container-lowest" />}
-      <span className="material-symbols-outlined text-[20px]" aria-hidden="true">{icono}</span>
-      <span className="font-label text-xs">{texto}</span>
-    </button>
-  );
-}
-
 function InteriorSala({ id }: { id: string }) {
   const { usuario } = useSesion();
   const { mostrar } = useAvisos();
@@ -90,6 +40,7 @@ function InteriorSala({ id }: { id: string }) {
   const [estado, setEstado] = useState<"cargando" | "conectado" | "error">("cargando");
   const [error, setError] = useState(ERROR_CONEXION);
   const [personas, setPersonas] = useState<Participante[]>([]);
+  const [anuncio, setAnuncio] = useState("");
   const [mensajes, setMensajes] = useState<Mensaje[]>([]);
   const [cursor, setCursor] = useState<Cursor | null>(null);
   const [cargandoHistorial, setCargandoHistorial] = useState(true);
@@ -108,14 +59,13 @@ function InteriorSala({ id }: { id: string }) {
   useDocumentTitle(sala?.nombre ?? `Sala ${id}`);
   const [chatAbierto, setChatAbierto] = useState(true);
   const [sinLeer, setSinLeer] = useState(false);
-  const [micOn, setMicOn] = useState(true);
-  const [camOn, setCamOn] = useState(true);
+  const [socketMedios, setSocketMedios] = useState<Socket | null>(null);
+  const [entradaAV, setEntradaAV] = useState(0);
   const chatAbiertoRef = useRef(true);
 
   useEffect(() => {
     chatAbiertoRef.current = chatAbierto;
     if (chatAbierto) {
-      setSinLeer(false);
       requestAnimationFrame(() => { if (chat.current) chat.current.scrollTop = chat.current.scrollHeight; });
     }
   }, [chatAbierto]);
@@ -131,8 +81,12 @@ function InteriorSala({ id }: { id: string }) {
       },
     });
     conexion.current = socket;
+    let anteriores: Participante[] = [];
 
     function fallar(texto = ERROR_CONEXION) {
+      setSocketMedios(null);
+      anteriores = [];
+      setAnuncio("");
       setError(texto);
       setEstado("error");
       setPersonas([]);
@@ -158,6 +112,8 @@ function InteriorSala({ id }: { id: string }) {
           return;
         }
         setEstado("conectado");
+        setEntradaAV(valor => valor + 1);
+        setSocketMedios(socket);
         setCargandoHistorial(false);
         if (respuesta.pagina) {
           const { mensajes: lista, hayAnteriores } = respuesta.pagina;
@@ -167,7 +123,17 @@ function InteriorSala({ id }: { id: string }) {
       });
     });
     socket.on("room:updated", setSala);
-    socket.on("room:participants", setPersonas);
+    socket.on("room:participants", (nuevos: Participante[]) => {
+      const cambios = [
+        ...nuevos.filter(p => p.uid !== usuario.uid && !anteriores.some(a => a.uid === p.uid))
+          .map(p => `${p.nombre} entró a la sala.`),
+        ...anteriores.filter(p => !nuevos.some(a => a.uid === p.uid))
+          .map(p => `${p.nombre} salió de la sala.`),
+      ];
+      anteriores = nuevos;
+      if (cambios.length) setAnuncio(cambios.join(" "));
+      setPersonas(nuevos);
+    });
     socket.on("room:message", (mensaje: Mensaje) => {
       if (mensaje.uid !== usuario.uid && !cercaDelFinal.current) setHayNuevos(true);
       if (mensaje.uid !== usuario.uid && !chatAbiertoRef.current) setSinLeer(true);
@@ -250,13 +216,8 @@ function InteriorSala({ id }: { id: string }) {
   const tarjeta = "min-w-0 rounded-xl border border-outline-variant bg-surface-container-lowest p-space-md";
   const datosModal = sala ? { ...mostrarSala(sala), presentes: personas.length } : null;
 
-  const MAX = 6;
-  const visibles = personas.length > MAX ? personas.slice(0, MAX - 1) : personas;
-  const extra = personas.length - visibles.length;
-  const columnas = personas.length <= 1 ? "grid-cols-1 max-w-xl" : personas.length <= 4 ? "grid-cols-1 sm:grid-cols-2 max-w-3xl" : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 max-w-[920px]";
-
   return (
-    <div className="flex min-h-dvh flex-col lg:h-dvh lg:overflow-hidden">
+    <div className="flex min-h-dvh flex-col">
       <RoomHeader id={id} nombre={sala?.nombre} />
 
       <div className="pointer-events-none fixed inset-x-0 top-4 z-50 flex flex-col items-center gap-space-xs px-space-md">
@@ -277,7 +238,7 @@ function InteriorSala({ id }: { id: string }) {
         )}
       </div>
 
-      <main className="mx-auto flex w-full max-w-[1351px] flex-1 flex-col gap-space-sm px-margin-mobile pt-space-sm md:px-space-lg lg:min-h-0">
+      <div className="mx-auto flex w-full max-w-[1351px] flex-1 flex-col gap-space-sm px-margin-mobile pt-space-sm md:px-space-lg lg:min-h-0">
         <p role="status" className="flex shrink-0 items-center gap-space-xs font-label text-sm text-secondary">
           <span className={`h-2 w-2 rounded-full ${estado === "conectado" ? "bg-secondary" : estado === "error" ? "bg-error" : "animate-pulse bg-outline"}`} aria-hidden="true" />
           {estado === "cargando" ? "Conectando a la sala…" : estado === "error" ? "Sin conexión" : "Conectado a la sala"}
@@ -286,35 +247,20 @@ function InteriorSala({ id }: { id: string }) {
         {sala && (
           <div className="grid flex-1 gap-space-md lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
 
-            <section aria-label="Participantes en la sala" className={`mx-auto grid w-full content-start gap-space-sm ${columnas}`}>
-              {estado === "cargando" && !personas.length && (
-                <p role="status" className="col-span-full py-10 text-center text-on-surface-variant">Cargando participantes…</p>
+            <div>
+              <p className="sr-only" role="status">{anuncio}</p>
+              {estado === "conectado" && socketMedios && usuario && (
+                <MediosSala key={entradaAV} socket={socketMedios} personas={personas} uid={usuario.uid} />
               )}
-              {estado !== "cargando" && !personas.length && (
-                <p className="col-span-full py-10 text-center text-on-surface-variant">Aún no hay nadie en la sala.</p>
-              )}
-              {visibles.map((p) => (
-                <TarjetaPersona key={p.uid} nombre={p.nombre} propio={p.uid === usuario?.uid} mic={micOn} cam={camOn} />
-              ))}
-              {extra > 0 && (
-                <article aria-label={`${extra} usuarios adicionales en la sala`}
-                  className="flex aspect-video flex-col items-center justify-center gap-space-xs rounded-lg border border-outline-variant bg-surface-container p-space-md">
-                  <span className="font-headline text-xl font-semibold tabular-nums text-on-surface">+{extra} usuarios</span>
-                </article>
-              )}
-            </section>
+            </div>
 
-            <aside className="relative flex min-w-0 flex-col gap-space-sm lg:h-full lg:overflow-hidden">
-
-              <section aria-label="Chat de la sala" aria-hidden={!chatAbierto}
-                className={`fixed inset-y-0 right-0 z-40 flex w-full max-w-sm flex-col gap-2 border-l border-outline-variant bg-surface-container-lowest p-space-md transition-[transform,visibility] duration-200 ease-out lg:absolute lg:inset-0 lg:z-20 lg:max-w-none lg:rounded-lg lg:border ${chatAbierto ? "visible translate-x-0" : "invisible translate-x-full"}`}>
-                <div className="flex shrink-0 items-center justify-between border-b border-outline-variant pb-2">
-                  <h2 id="titulo-chat" className="font-headline text-xl font-semibold">Chat</h2>
-                  <button type="button" aria-label="Cerrar chat" onClick={() => setChatAbierto(false)}
-                    className="flex h-8 w-8 items-center justify-center rounded-md border border-outline-variant text-on-surface-variant hover:bg-surface-container-low">
-                    <span className="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
-                  </button>
-                </div>
+            <aside className="flex min-w-0 flex-col gap-space-sm">
+              <Button variante="secondary" icono="chat" aria-expanded={chatAbierto} aria-controls="chat-sala"
+                onClick={() => { if (!chatAbierto) setSinLeer(false); setChatAbierto(!chatAbierto); }}>
+                {chatAbierto ? "Ocultar chat" : sinLeer ? "Abrir chat · mensajes nuevos" : "Abrir chat"}
+              </Button>
+              <section id="chat-sala" aria-labelledby="titulo-chat" hidden={!chatAbierto} className={tarjeta}>
+                <h2 id="titulo-chat" className="mb-2 font-headline text-xl font-semibold">Chat</h2>
                 {cursor && (
                   <Button variante="secondary" disabled={estado !== "conectado"} cargando={cargandoHistorial} textoCargando="Cargando historial…" onClick={() => cargar(cursor)}>
                     Cargar mensajes anteriores
@@ -322,7 +268,7 @@ function InteriorSala({ id }: { id: string }) {
                 )}
                 {cargandoHistorial && !cursor && <p role="status" className="text-sm">Cargando historial…</p>}
                 <div ref={chat} role="log" aria-label="Mensajes de la sala" tabIndex={0}
-                  className="min-h-0 flex-1 overflow-auto rounded-lg bg-surface-container-low p-space-sm"
+                  className="h-64 overflow-auto rounded-lg bg-surface-container-low p-space-sm"
                   onScroll={(event) => {
                     const panel = event.currentTarget;
                     cercaDelFinal.current = panel.scrollHeight - panel.scrollTop - panel.clientHeight < 48;
@@ -387,18 +333,7 @@ function InteriorSala({ id }: { id: string }) {
             </aside>
           </div>
         )}
-      </main>
-
-      <footer className="sticky bottom-0 z-30 flex shrink-0 justify-center px-space-md pb-space-md pt-space-xs">
-        <nav aria-label="Controles de la sala"
-          className="flex w-full max-w-xl items-center justify-center gap-space-xs rounded-xl border border-outline-variant bg-surface-container-lowest p-space-xs sm:w-auto">
-          <BotonDock activo={false} icono="settings" texto="Ajustes" />
-          <BotonDock activo={micOn} icono={micOn ? "mic" : "mic_off"} texto="Micrófono" onClick={() => setMicOn((v) => !v)} />
-          <BotonDock activo={camOn} icono={camOn ? "videocam" : "videocam_off"} texto="Cámara" onClick={() => setCamOn((v) => !v)} />
-          <BotonDock activo={false} icono="stop_screen_share" texto="Presentar" ancho="sm:w-[136px]" />
-          <BotonDock activo={chatAbierto} icono="chat" texto="Chat" punto={sinLeer && !chatAbierto} onClick={() => setChatAbierto((v) => !v)} />
-        </nav>
-      </footer>
+      </div>
 
       <ModalRenombrarSala sala={modal === "editar" ? datosModal : null} onCerrar={() => setModal(null)} onGuardada={() => {}} />
       <ModalEliminarSala sala={modal === "eliminar" ? datosModal : null} onCerrar={() => setModal(null)} onEliminada={() => navegar("/dashboard", { replace: true })} />
