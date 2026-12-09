@@ -24,9 +24,18 @@ export function conectarMedios(socket: Socket, eventos: {
   let activos = new Map<string, PersonaAV>();
   let cerrado = false;
   let pistas: Partial<Record<CanalMedios, MediaStreamTrack>> = {};
+  const usaTurn = () => iceServers.some(servidor => [servidor.urls].flat().some(url => /^turns?:/.test(url)));
 
   function errorConexion() {
-    if (!cerrado) eventos.error("No pudimos conectar el audio o video. Sal de la sala y vuelve a entrar. Puedes seguir usando el chat.");
+    if (cerrado) return;
+    eventos.error(usaTurn()
+      ? "No pudimos conectar el audio o video entre dispositivos. Vuelve a entrar a la sala. El chat sigue disponible."
+      : "No se pudo establecer la conexión directa de audio y video. Prueba en la misma red. Algunas redes requieren un servidor TURN. El chat sigue disponible.");
+  }
+
+  async function agregarCandidato(pc: RTCPeerConnection, candidato: RTCIceCandidateInit) {
+    // Un candidato rechazado no debe impedir el uso de las otras rutas ni la respuesta SDP.
+    await pc.addIceCandidate(candidato).catch(() => undefined);
   }
 
   function reemplazar(par: Par) {
@@ -45,7 +54,8 @@ export function conectarMedios(socket: Socket, eventos: {
       if (candidate) socket.emit("av:signal", { destino: id, candidato: candidate.toJSON() });
     };
     pc.ontrack = ({ track, transceiver }) => {
-      const canal = canalesMedios[pc.getTransceivers().indexOf(transceiver)];
+      const indice = pc.getTransceivers().findIndex(actual => actual === transceiver || actual.receiver.track === track);
+      const canal = canalesMedios[indice];
       if (canal) eventos.pista(id, canal, track);
     };
     pc.onconnectionstatechange = () => {
@@ -89,7 +99,7 @@ export function conectarMedios(socket: Socket, eventos: {
       if (cerrado || pc.signalingState === "closed") return;
       if (descripcion) {
         await pc.setRemoteDescription(descripcion);
-        for (const pendiente of par.candidatos.splice(0)) await pc.addIceCandidate(pendiente);
+        for (const pendiente of par.candidatos.splice(0)) await agregarCandidato(pc, pendiente);
         if (descripcion.type === "offer") {
           for (const transceptor of pc.getTransceivers()) transceptor.direction = "sendrecv";
           await reemplazar(par);
@@ -97,7 +107,7 @@ export function conectarMedios(socket: Socket, eventos: {
           if (!cerrado && activos.has(origen)) socket.emit("av:signal", { destino: origen, descripcion: pc.localDescription });
         }
       } else if (candidato) {
-        if (pc.remoteDescription) await pc.addIceCandidate(candidato);
+        if (pc.remoteDescription) await agregarCandidato(pc, candidato);
         else par.candidatos.push(candidato);
       }
     }).catch(errorConexion);
