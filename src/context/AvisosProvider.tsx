@@ -35,7 +35,7 @@ export default function AvisosProvider({ children }: { children: ReactNode }) {
             key={aviso.id}
             className="pointer-events-auto flex max-w-md items-center gap-3 rounded-xl bg-inverse-surface text-inverse-on-surface px-4 py-3 shadow-xl"
           >
-            <Icon name={ICONOS[aviso.tipo]} className={`text-[22px] ${aviso.tipo === "error" ? "text-error-container" : "text-secondary-fixed"}`} />
+            <Icon name={ICONOS[aviso.tipo]} className={`text-[22px] ${aviso.tipo === "error" ? "text-[#ffbab2]" : "text-media-acento"}`} />
             <span className="font-body text-sm">{aviso.mensaje}</span>
           </div>
         )}

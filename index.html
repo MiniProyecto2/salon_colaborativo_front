@@ -3,9 +3,18 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
     <meta name="description" content="Salón de Estudio: espacio virtual colaborativo con chat, video y pantalla compartida." />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📖</text></svg>" />
     <title>Salón de Estudio</title>
+    <script>
+      // Aplica el tema antes del primer render de React.
+      let temaGuardado;
+      try { temaGuardado = localStorage.getItem("salon-tema"); } catch { /* El almacenamiento puede estar bloqueado. */ }
+      const oscuro = temaGuardado === "oscuro" ||
+        (temaGuardado !== "claro" && matchMedia("(prefers-color-scheme: dark)").matches);
+      document.documentElement.dataset.tema = oscuro ? "oscuro" : "claro";
+    </script>
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

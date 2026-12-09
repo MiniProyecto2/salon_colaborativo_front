@@ -1,9 +1,9 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { ComponentPropsWithRef, ReactNode } from "react";
 import Icon from "../Icon";
 import Spinner from "./Spinner";
 import { clasesBoton, type VarianteBoton } from "./estilos";
 
-type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> & {
+type Props = Omit<ComponentPropsWithRef<"button">, "children"> & {
   variante?: VarianteBoton;
   cargando?: boolean;
   /** Texto mientras carga (p. ej. «Creando cuenta…»). */
