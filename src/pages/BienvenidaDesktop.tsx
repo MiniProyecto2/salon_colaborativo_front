@@ -63,7 +63,7 @@ export default function BienvenidaDesktop() {
             <ul className="mt-8 pt-6 flex flex-wrap items-center gap-4 md:gap-6 border-t border-surface-container w-full">
               <li className="flex items-center gap-2">
                 <Icon name="verified_user" className="text-secondary text-[22px]" />
-                <span className="font-body text-xs md:text-sm text-on-surface-variant font-medium">Accesibilidad WCAG 2.2 AA</span>
+                <span className="font-body text-xs md:text-sm text-on-surface-variant font-medium">Navegación con teclado</span>
               </li>
               <li className="flex items-center gap-2">
                 <Icon name="speed" className="text-secondary text-[22px]" />
@@ -118,7 +118,7 @@ export default function BienvenidaDesktop() {
         <div className={contenedor}>
           <ul className="bg-surface-container rounded-2xl p-8 grid grid-cols-1 md:grid-cols-3 gap-6 text-center">
             <li className="p-4">
-              <p className="font-headline text-3xl md:text-4xl text-primary font-bold mb-1">WCAG 2.2 AA</p>
+              <p className="font-headline text-3xl md:text-4xl text-primary font-bold mb-1">Accesibilidad</p>
               <p className="font-body font-semibold text-sm text-on-surface">Pensado para lectores de pantalla</p>
               <p className="font-body text-xs text-on-surface-variant mt-1">También operable solo con teclado</p>
             </li>

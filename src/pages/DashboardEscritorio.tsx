@@ -174,7 +174,7 @@ export default function DashboardEscritorio({ estado, salas, limiteAlcanzado, on
             </h2>
           </div>
           <span className="px-3 py-1 rounded-full bg-secondary-fixed text-on-secondary-fixed font-label text-label-sm font-semibold self-start">
-            Normativa académica WCAG 2.2 AA
+            Navegación con teclado
           </span>
         </div>
         <ul className="grid grid-cols-1 md:grid-cols-3 gap-space-lg">

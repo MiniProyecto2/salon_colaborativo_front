@@ -236,7 +236,7 @@ export default function PerfilEscritorio({ perfil, estadisticas: est, ultimoAcce
               Accesibilidad
             </h2>
             <p className="font-body text-body-sm text-on-surface-variant">
-              El Salón de Estudio sigue los criterios WCAG 2.2 AA para navegar con teclado y con lectores de pantalla.{" "}
+              La evaluación de conformidad con WCAG 2.2 AA está en curso.{" "}
               <Link to="/accesibilidad" className="text-primary font-semibold underline underline-offset-2">Leer la declaración</Link>.
             </p>
           </article>
