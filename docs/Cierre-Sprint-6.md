@@ -1,5 +1,19 @@
 # Cierre del Sprint 6
 
+## Producción y repositorios
+
+| Evidencia | Enlace |
+| --- | --- |
+| Frontend | [Salón de Estudio](https://salon-colaborativo-front.vercel.app/) |
+| API REST | [Estado de la API](https://salon-coloborativo-back-3kd5.onrender.com/api/v1/health) |
+| Socket.IO | [Estado del servicio de tiempo real](https://salon-colaborativo-realtime.onrender.com/health) |
+| API documentada | [Swagger](https://salon-coloborativo-back-3kd5.onrender.com/api-docs/) |
+| Frontend en GitHub | [Rama Sprint 6](https://github.com/MiniProyecto2/salon_colaborativo_front/tree/sprint-6) |
+| Backend en GitHub | [PR #11, fusionado a Main](https://github.com/MiniProyecto2/salon_coloborativo_back/pull/11) |
+| Evaluación de accesibilidad | [Declaración pública](https://salon-colaborativo-front.vercel.app/accesibilidad) |
+
+Render desplegó la API tras la fusión del commit `f6af133`. En producción se verificaron la respuesta HTTP 200, las cabeceras `Cache-Control: no-store` y `X-Content-Type-Options: nosniff`, Swagger y la disponibilidad de Socket.IO. El endpoint de Socket.IO no identifica el commit en ejecución.
+
 ## Usabilidad
 
 Realizar sesiones individuales con cuatro participantes externos al equipo y al curso. Usar cuentas y salas de prueba, pedir que piensen en voz alta y registrar las ayudas que soliciten. Guardar consentimientos y grabaciones con acceso restringido en el DUE. Usar los códigos P1–P4 en el informe.
@@ -24,16 +38,60 @@ Con los datos de las sesiones, reportar éxito por tarea, tiempos, errores, SEQ 
 
 ## Accesibilidad e integración
 
-| Verificación | Evidencia que se registra en el DUE |
-| --- | --- |
-| T1–T4 solo con teclado | Video con orden y visibilidad del foco, activación de controles y salida de diálogos. |
-| T1–T4 con lector de pantalla | Video con nombres de controles, estados de medios y avisos de sala. Registrar navegador y lector usados. |
-| WCAG 2.2 AA | Recorrer también las páginas públicas y de autenticación. Verificar contraste, zoom y reflujo, nombres y etiquetas, mensajes de error, tamaño de controles y foco visible con encabezados o navegación fija. Anotar criterios, resultado y evidencia. |
-| Lighthouse | Adjuntar informe de accesibilidad del despliegue y registrar las rutas y puntuaciones. La meta del sprint es 95 o más. |
-| Integración publicada | Registrar las URL de Vercel, API, servicio de tiempo real y Swagger. Abrir dos sesiones y comprobar T1–T4, persistencia del chat y recuperación tras reconectar. |
+### Resultados de los flujos
 
-Las pruebas en dispositivos reales de los sprints 4 y 5 se realizaron según el responsable del proyecto. Vincular las evidencias disponibles en el DUE. Las sesiones externas y la revisión de conformidad del Sprint 6 quedan por registrar.
+| Flujo | Resultado verificado en producción |
+| --- | --- |
+| T1 · Acceso y perfil | El formulario de registro sin datos llevó el foco al primer campo inválido y asoció los errores con sus campos. El panel sin sesión redirigió al inicio de sesión. Queda por registrar el cambio de nombre y la vuelta al panel en el recorrido documentado. |
+| T2 · Sala y chat | Se creó y abrió una sala con teclado. Dos cuentas distintas entraron, recibieron mensajes en ambos sentidos y recuperaron el historial. Cerrar el chat con el botón devolvió el foco a «Chat». |
+| T3 · Presencia y cámara | NVDA anunció la entrada y salida de la segunda cuenta. La segunda cuenta reprodujo la cámara a 640 × 480. Se comprobó el estado inicial apagado. Queda por registrar la prueba completa del micrófono y la liberación de dispositivos al salir. |
+| T4 · Presentación | La segunda cuenta reprodujo la pantalla compartida a 952 × 678. La pista desapareció al detener la presentación. Queda por registrar en el mismo recorrido la vuelta a cámara después de presentar con la cámara activa. |
+
+Las cuentas, salas y mensajes temporales de las pruebas se eliminaron después de cada ejecución.
+
+### Matriz de accesibilidad
+
+| Criterio WCAG 2.2 | Resultado y alcance |
+| --- | --- |
+| 1.3.1 · Información y relaciones, 2.4.2 · Titulado de páginas, 2.4.6 · Encabezados y etiquetas | Se verificaron el título y el encabezado de la sala, el nombre de la región de videollamada, el panel de chat y la etiqueta de escritura. Verificación parcial del conjunto de páginas. |
+| 2.1.1 · Teclado, 2.1.2 · Sin trampas de teclado, 2.4.1 · Evitar bloques y 2.4.3 · Orden del foco | Se verificaron el enlace «Saltar al contenido», la creación e ingreso a una sala, el envío y el retorno del foco al disparador del chat. El chat de escritorio quedaba abierto con Escape. Se añadió el cierre con Escape desde el panel. |
+| 3.3.1 · Identificación de errores y 3.3.2 · Etiquetas o instrucciones | El registro vacío identificó cuatro campos inválidos y asoció los mensajes de error. Falta ampliar las verificaciones a otros formularios y errores del producto. |
+| 4.1.2 · Nombre, función y valor | NVDA leyó «Cámara» y «Compartir pantalla» como botones conmutadores y expuso sus estados. El control de audio de la demostración móvil usa el mismo texto visible y nombre accesible. |
+| 4.1.3 · Mensajes de estado | NVDA con Brave en Windows anunció la entrada y salida de la otra persona, el inicio y el fin de la presentación y, con el chat abierto, remitente, hora y texto del mensaje entrante. |
+| 1.4.3 · Contraste mínimo, 1.4.11 · Contraste no textual y 2.5.8 · Tamaño del objetivo | La auditoría automatizada no reportó fallos en las cinco rutas públicas medidas. Sigue pendiente revisar ambos temas, estados interactivos y pantallas autenticadas. |
+| 1.4.4 · Cambio de tamaño del texto, 1.4.10 · Reflujo, 2.4.7 · Foco visible y 2.4.11 · Foco no oculto | Hay espacio de desplazamiento para el foco junto a las barras fijas y se observó el foco en el flujo de teclado. Falta documentar la revisión completa a 200 % de zoom y 320 px, especialmente en la sala y los diálogos. |
+
+Referencia normativa: [WCAG 2.2 del W3C](https://www.w3.org/TR/WCAG22/). La conformidad AA del producto completo sigue en evaluación. Pizarra y Recursos muestran pantallas informativas y no formaron parte de las pruebas de colaboración. Quedan por adjuntar grabaciones de la revisión con teclado y lector de pantalla. La evidencia disponible es el registro escrito de los resultados.
+
+### Evidencia de NVDA
+
+Prueba con NVDA 2026.3.2, su Visualizador de voz y Brave en Windows. Se autorizó el uso de cámara y se eligió la pestaña compartida desde el selector de Brave.
+
+- Entrada a la sala: NVDA leyó el título como encabezado de nivel 1 y el número de participantes. La llegada de la segunda cuenta generó el aviso «entró a la sala».
+- Cámara: «Cámara, botón conmutador», con los estados «procesando», «pulsado» y «sin pulsar» durante la activación y desactivación.
+- Presentación: «Estás compartiendo pantalla». El lector también leyó la instrucción para detenerla y el aviso cuando terminó la captura desde el navegador.
+- Chat abierto: el mensaje entrante se anunció automáticamente con el nombre del remitente, la hora y el texto completo.
+
+### Lighthouse
+
+Lighthouse 13.8.0, categoría Accesibilidad y emulación móvil. Las URL finales auditadas en producción el 11 de diciembre de 2026 superaron la meta de 95.
+
+| Ruta final | Puntuación |
+| --- | --- |
+| `/` | 100 |
+| `/iniciar-sesion` | 100 |
+| `/registro` | 100 |
+| `/ayuda` | 100 |
+| `/accesibilidad` | 100 |
 
 ## Demo final
 
-Abrir el despliegue en dos sesiones. Mostrar el perfil (T1), entrar a la misma sala y enviar un mensaje (T2), demostrar la presencia y los estados de cámara y micrófono (T3), compartir una ventana y detener la presentación (T4). Cerrar con Swagger, la declaración de accesibilidad y los resultados de usabilidad y sus correcciones una vez registrados.
+1. Abrir el frontend publicado en dos sesiones. Iniciar sesión, cambiar el nombre visible del perfil y volver al panel.
+2. Crear una sala desde la primera sesión. Entrar con el ID desde la segunda y mostrar el mensaje recibido en ambas pantallas.
+3. Activar cámara y micrófono, silenciar el micrófono y confirmar desde la segunda sesión que cambia el estado.
+4. Compartir una pestaña de demostración, comprobar el vídeo en la segunda sesión, detener la presentación y comprobar la vuelta a cámara.
+5. Mostrar el enlace «Saltar al contenido», el aviso de un mensaje con NVDA, la declaración de accesibilidad y Swagger. Presentar los resultados de usabilidad una vez registrados.
+
+## Nota de cierre
+
+La integración, las pruebas técnicas y la revisión de accesibilidad de este documento corresponden al trabajo de cierre registrado en el repositorio. Los resultados de las cuatro sesiones externas y las correcciones que surjan de ellas se incorporan al DUE cuando estén disponibles.
