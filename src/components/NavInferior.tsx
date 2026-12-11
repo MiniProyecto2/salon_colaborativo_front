@@ -7,7 +7,7 @@ export default function NavInferior() {
   return (
     <nav
       aria-label="Navegación principal"
-      className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface-container-lowest/95 backdrop-blur-md shadow-[0_-1px_8px_rgba(26,27,34,0.06)] pb-safe"
+      className="navegacion-inferior lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface-container-lowest/95 backdrop-blur-md shadow-[0_-1px_8px_rgba(26,27,34,0.06)] pb-safe"
     >
       <ul className="flex items-stretch justify-around">
         {NAV_INFERIOR.map((item) => (

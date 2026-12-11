@@ -46,7 +46,6 @@ export default function BarraLateral() {
           </span>
           <span className="flex items-center justify-between font-label text-label-sm text-on-surface-variant">
             <span className="text-secondary font-medium">Estado del sistema</span>
-            <span className="bg-secondary-fixed text-on-secondary-fixed px-1.5 py-0.5 rounded-full text-[10px] font-semibold">WCAG 2.2 AA</span>
           </span>
         </Link>
       </div>

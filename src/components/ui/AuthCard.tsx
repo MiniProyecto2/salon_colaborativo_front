@@ -21,7 +21,7 @@ const HERRAMIENTAS = [
 ];
 
 const CIFRAS = [
-  { valor: "WCAG 2.2 AA", titulo: "Accesible para todos", texto: "Pensado para teclado y lectores de pantalla", color: "text-primary" },
+  { valor: "Teclado", titulo: "Navegación con Tab", texto: "Controles con nombres para lectores de pantalla", color: "text-primary" },
   { valor: "Tiempo real", titulo: "Chat, audio y video", texto: "Sincronizados con todo tu grupo", color: "text-secondary" },
   { valor: "0 descargas", titulo: "Directo en tu navegador", texto: "Ingreso rápido sin instalaciones", color: "text-on-surface" },
 ];
@@ -44,10 +44,6 @@ export default function AuthCard({ titulo, descripcion, icono, volverA, pestana,
         <span className="inline-flex items-center gap-2 px-space-md py-1.5 rounded-full bg-secondary-fixed text-on-secondary-fixed font-label text-label-sm font-bold uppercase tracking-wider">
           <Icon name="school" className="text-[16px]" />
           Entorno universitario colaborativo
-        </span>
-        <span className="flex items-center gap-1 font-label text-label-sm text-on-surface-variant">
-          <Icon name="verified" className="text-[16px] text-secondary" />
-          Conformidad WCAG 2.2 AA
         </span>
       </div>
 

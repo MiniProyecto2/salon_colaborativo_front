@@ -51,7 +51,7 @@ const FUNCIONES = [
 ];
 
 const DATOS = [
-  { icono: "accessibility_new", fondo: "bg-secondary-container text-on-secondary-container", color: "text-secondary", titulo: "Accesible", texto: "Pensado para lectores de pantalla y teclado (WCAG 2.2 AA)." },
+  { icono: "accessibility_new", fondo: "bg-secondary-container text-on-secondary-container", color: "text-secondary", titulo: "Accesibilidad", texto: "Navegación con teclado y controles con etiquetas para lectores de pantalla." },
   { icono: "bolt", fondo: "bg-surface-container-highest text-primary", color: "text-primary", titulo: "En tiempo real", texto: "Chat y video sincronizados para todos los participantes." },
   { icono: "cloud_done", fondo: "bg-surface-container-high text-on-surface", color: "text-on-surface", titulo: "0 descargas", texto: "Todo en tu navegador, sin llenar el almacenamiento." },
 ];
@@ -122,12 +122,11 @@ function SalaDemostracion() {
         <button
           type="button"
           aria-pressed={mic}
-          aria-label={mic ? "Micrófono activo. Silenciar micrófono" : "Micrófono silenciado. Activar micrófono"}
           onClick={() => setMic(!mic)}
           className={`${boton} ${mic ? "text-primary font-semibold" : "text-error"}`}
         >
           <Icon name={mic ? "mic" : "mic_off"} className="text-[20px]" />
-          <span className="font-label text-[11px]">{mic ? "Audio" : "Silencio"}</span>
+          <span className="font-label text-[11px]">Audio</span>
         </button>
         <button
           type="button"
@@ -189,7 +188,7 @@ export default function BienvenidaMovil() {
         <ul className="flex flex-wrap items-center gap-2 pt-1">
           <li className="inline-flex items-center gap-1 py-1 px-2.5 rounded-lg bg-surface-container-high text-on-surface font-label text-xs">
             <Icon name="check_circle" className="text-[16px] text-secondary" />
-            Accesibilidad WCAG 2.2 AA
+            Navegación con teclado
           </li>
           <li className="inline-flex items-center gap-1 py-1 px-2.5 rounded-lg bg-surface-container-high text-on-surface font-label text-xs">
             <Icon name="bolt" className="text-[16px] text-primary" />
