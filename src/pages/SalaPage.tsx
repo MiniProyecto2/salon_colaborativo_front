@@ -343,7 +343,16 @@ function InteriorSala({ id }: { id: string }) {
                 : <div className="self-start">{controlChat}</div>}
 
             {escritorio && chatAbierto && (
-              <aside aria-label="Panel de chat" className="col-start-2 row-start-1 min-h-0 rounded-[12px] border border-outline-variant bg-surface-container-low">
+              <aside
+                aria-label="Panel de chat"
+                className="col-start-2 row-start-1 min-h-0 rounded-[12px] border border-outline-variant bg-surface-container-low"
+                onKeyDown={(evento) => {
+                  if (evento.key === "Escape" && !evento.defaultPrevented) {
+                    evento.preventDefault();
+                    cerrarChat();
+                  }
+                }}
+              >
                 {panelChat}
               </aside>
             )}
