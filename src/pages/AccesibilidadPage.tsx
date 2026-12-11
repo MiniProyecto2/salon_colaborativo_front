@@ -10,7 +10,7 @@ export default function AccesibilidadPage() {
       <p>El Salón de Estudio tiene como objetivo cumplir WCAG 2.2 nivel AA. La evaluación de conformidad está en curso.</p>
       <section className="space-y-2">
         <h2 className="font-headline text-xl font-semibold">Navegación y controles</h2>
-        <p>Puedes usar Tab y Mayús + Tab para recorrer los controles. El enlace «Saltar al contenido principal» aparece al recibir el foco. Los controles de la sala identifican el estado del micrófono, la cámara y la presentación.</p>
+        <p>Puedes usar Tab y Mayús + Tab para recorrer los controles. El enlace «Saltar al contenido» aparece al recibir el foco. Los controles de la sala identifican el estado del micrófono, la cámara y la presentación.</p>
       </section>
       <section className="space-y-2">
         <h2 className="font-headline text-xl font-semibold">Limitaciones conocidas</h2>
