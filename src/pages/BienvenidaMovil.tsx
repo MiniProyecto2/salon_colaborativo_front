@@ -122,12 +122,11 @@ function SalaDemostracion() {
         <button
           type="button"
           aria-pressed={mic}
-          aria-label={mic ? "Micrófono activo. Silenciar micrófono" : "Micrófono silenciado. Activar micrófono"}
           onClick={() => setMic(!mic)}
           className={`${boton} ${mic ? "text-primary font-semibold" : "text-error"}`}
         >
           <Icon name={mic ? "mic" : "mic_off"} className="text-[20px]" />
-          <span className="font-label text-[11px]">{mic ? "Audio" : "Silencio"}</span>
+          <span className="font-label text-[11px]">Audio</span>
         </button>
         <button
           type="button"
