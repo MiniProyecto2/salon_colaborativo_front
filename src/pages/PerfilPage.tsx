@@ -3,6 +3,7 @@ import ModalEliminarCuenta from "../components/perfil/ModalEliminarCuenta";
 import Alert from "../components/ui/Alert";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { useMediaQuery } from "../hooks/useMediaQuery";
+import { useMisSalas } from "../hooks/useMisSalas";
 import { useSesion } from "../hooks/useSesion";
 import { obtenerEstadisticas } from "../lib/estadisticas";
 import PerfilEscritorio from "./PerfilEscritorio";
@@ -15,12 +16,20 @@ export default function PerfilPage() {
   const [editando, setEditando] = useState(false);
   const [exito, setExito] = useState(false);
   const [eliminando, setEliminando] = useState(false);
+  const { estado: estadoSalas, salas } = useMisSalas();
 
   if (!perfil) return null; // el guardia de sesión ya garantiza el perfil
 
+  const publicas = salas.filter(sala => sala.publica).length;
   const props = {
     perfil,
-    estadisticas: obtenerEstadisticas(),
+    estadisticas: {
+      ...obtenerEstadisticas(),
+      salasCreadas: salas.length,
+      salasPublicas: publicas,
+      salasPrivadas: salas.length - publicas,
+    },
+    estadoSalas,
     ultimoAcceso: usuario?.metadata.lastSignInTime ?? null,
     proveedor: perfil.provider === "google.com" || perfil.provider === "google" ? "Google" : "Correo y contraseña",
     editando,

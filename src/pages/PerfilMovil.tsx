@@ -4,7 +4,7 @@ import FormularioPerfil from "../components/perfil/FormularioPerfil";
 import { DATOS_DEMO } from "../lib/demo";
 import type { PerfilVistaProps } from "./perfilTipos";
 
-export default function PerfilMovil({ perfil, estadisticas: est, editando, onEditar, onCancelarEdicion, onGuardado, onEliminarCuenta, aviso }: PerfilVistaProps) {
+export default function PerfilMovil({ perfil, estadisticas: est, estadoSalas, editando, onEditar, onCancelarEdicion, onGuardado, onEliminarCuenta, aviso }: PerfilVistaProps) {
   return (
     <div className="w-full max-w-xl mx-auto px-gutter-mobile py-space-md flex flex-col gap-space-md">
       {aviso}
@@ -42,7 +42,7 @@ export default function PerfilMovil({ perfil, estadisticas: est, editando, onEdi
             <div className="relative w-full mt-space-sm rounded-xl bg-surface-container-low p-space-sm">
               <ul className="grid grid-cols-2 gap-space-sm">
                 {[
-                  { icono: "meeting_room", fondo: "bg-primary-fixed text-primary", valor: String(est.salasCreadas), texto: "Salas activas" },
+                  { icono: "meeting_room", fondo: "bg-primary-fixed text-primary", valor: estadoSalas === "listo" ? String(est.salasCreadas) : "—", texto: "Salas creadas" },
                   { icono: "timer", fondo: "bg-secondary-fixed text-on-secondary-fixed-variant", valor: `${est.horasEstudio}h`, texto: "Estudio total" },
                 ].map((m) => (
                   <li key={m.texto} className="flex items-center gap-space-sm bg-surface-container-lowest rounded-lg p-space-sm text-left">

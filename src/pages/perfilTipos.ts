@@ -1,10 +1,12 @@
 import type { ReactNode } from "react";
 import type { Estadisticas } from "../lib/estadisticas";
 import type { Perfil } from "../lib/perfiles";
+import type { EstadoSalas } from "../hooks/useMisSalas";
 
 export type PerfilVistaProps = {
   perfil: Perfil;
   estadisticas: Estadisticas;
+  estadoSalas: EstadoSalas;
   ultimoAcceso: string | null;
   /** Cómo inicia sesión la persona («Google» o «Correo y contraseña»). */
   proveedor: string;

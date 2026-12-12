@@ -6,13 +6,15 @@ import GraficoSemanal from "../components/perfil/GraficoSemanal";
 import { DATOS_DEMO } from "../lib/demo";
 import { fechaLarga, miembroDesde, type PerfilVistaProps } from "./perfilTipos";
 
-export default function PerfilEscritorio({ perfil, estadisticas: est, ultimoAcceso, proveedor, editando, onEditar, onCancelarEdicion, onGuardado, onEliminarCuenta, aviso }: PerfilVistaProps) {
+export default function PerfilEscritorio({ perfil, estadisticas: est, estadoSalas, ultimoAcceso, proveedor, editando, onEditar, onCancelarEdicion, onGuardado, onEliminarCuenta, aviso }: PerfilVistaProps) {
   const desde = miembroDesde(perfil.createdAt);
   const acceso = fechaLarga(ultimoAcceso);
   const totalSemana = est.horasSemana.reduce((n, d) => n + d.horas, 0);
   const hoy = (new Date().getDay() + 6) % 7; // lunes = 0
   const metricas = [
-    { etiqueta: "Salas creadas", valor: String(est.salasCreadas), nota: `${est.salasPublicas} públicas • ${est.salasPrivadas} privada${est.salasPrivadas === 1 ? "" : "s"}`, icono: "meeting_room", color: "text-primary-container", notaColor: "text-secondary" },
+    { etiqueta: "Salas creadas", valor: estadoSalas === "listo" ? String(est.salasCreadas) : "—",
+      nota: estadoSalas === "listo" ? `${est.salasPublicas} pública${est.salasPublicas === 1 ? "" : "s"} • ${est.salasPrivadas} privada${est.salasPrivadas === 1 ? "" : "s"}`
+        : estadoSalas === "cargando" ? "Cargando tus salas…" : "No se pudieron consultar", icono: "meeting_room", color: "text-primary-container", notaColor: "text-secondary" },
     { etiqueta: "Horas de estudio", valor: `${est.horasEstudio}h`, nota: "En pizarras y audio activo", icono: "timelapse", color: "text-secondary", notaColor: "text-on-surface-variant" },
     { etiqueta: "Sesiones completadas", valor: String(est.sesionesCompletadas), nota: "Sesiones de estudio cerradas", icono: "task_alt", color: "text-on-secondary-fixed-variant", notaColor: "text-on-surface-variant" },
   ];
