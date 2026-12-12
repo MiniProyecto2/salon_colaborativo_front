@@ -12,7 +12,7 @@ type Props = {
   /** Mientras es true no se cierra con Esc ni al pulsar fuera (p. ej. durante una operación). */
   bloqueado?: boolean;
   /** Ancho máximo en escritorio. */
-  ancho?: "md" | "lg";
+  ancho?: "md" | "lg" | "xl";
   lateral?: boolean;
   children: ReactNode;
 };
@@ -85,7 +85,7 @@ export default function Modal({ abierto, onCerrar, tituloId, descripcionId, bloq
         aria-labelledby={tituloId}
         aria-describedby={descripcionId}
         className={`relative w-full ${
-          ancho === "lg" ? "lg:max-w-lg" : "lg:max-w-md"
+          ancho === "xl" ? "lg:max-w-4xl" : ancho === "lg" ? "lg:max-w-lg" : "lg:max-w-md"
         } max-h-[92vh] overflow-y-auto bg-surface-container-lowest rounded-t-2xl shadow-2xl pb-safe ${lateral
           ? "lg:max-h-none lg:rounded-none lg:border-l lg:border-outline-variant"
           : "lg:rounded-2xl lg:m-4"}`}

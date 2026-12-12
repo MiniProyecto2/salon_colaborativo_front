@@ -3,6 +3,8 @@ import { useNavigate, useParams } from "react-router-dom";
 import { io, type Socket } from "socket.io-client";
 import PantallaEnConstruccion from "../components/PantallaEnConstruccion";
 import MediosSala from "../components/salas/MediosSala";
+import PizarraSala from "../components/salas/PizarraSala";
+import HerramientasSala, { type Herramienta, type ModeracionSala } from "../components/salas/HerramientasSala";
 import RoomHeader from "../components/RoomHeader";
 import ModalEliminarSala from "../components/salas/ModalEliminarSala";
 import ModalRenombrarSala from "../components/salas/ModalRenombrarSala";
@@ -26,7 +28,8 @@ type SalaActiva = SalaApi & { anfitrion: boolean };
 type Cursor = { id: string; seconds: number; nanoseconds: number };
 type Mensaje = Pick<Participante, "uid" | "nombre"> & { id: string; texto: string; fecha: string; cursor: Cursor };
 type Pagina = { mensajes: Mensaje[]; hayAnteriores: boolean };
-type Historial = { pagina?: Pagina | null; error?: string };
+type Historial = { pagina?: Pagina | null; error?: string; espera?: boolean; moderacion?: ModeracionSala };
+const MODERACION_INICIAL: ModeracionSala = { espera: false, dibujo: true, pendientes: [], micros: [] };
 
 function ordenar(actuales: Mensaje[], nuevos: Mensaje[]) {
   return [...new Map([...actuales, ...nuevos].map((mensaje) => [mensaje.id, mensaje])).values()]
@@ -39,7 +42,7 @@ function InteriorSala({ id }: { id: string }) {
   const { mostrar } = useAvisos();
   const navegar = useNavigate();
   const [sala, setSala] = useState<SalaActiva | null>(null);
-  const [estado, setEstado] = useState<"cargando" | "conectado" | "error">("cargando");
+  const [estado, setEstado] = useState<"cargando" | "conectado" | "error" | "espera">("cargando");
   const [error, setError] = useState(ERROR_CONEXION);
   const [personas, setPersonas] = useState<Participante[]>([]);
   const [anuncio, setAnuncio] = useState("");
@@ -60,6 +63,9 @@ function InteriorSala({ id }: { id: string }) {
   const pendiente = useRef<{ id: string; texto: string } | null>(null);
   useDocumentTitle(sala?.nombre ?? `Sala ${id}`);
   const [chatAbierto, setChatAbierto] = useState(false);
+  const [pizarraAbierta, setPizarraAbierta] = useState(false);
+  const [herramienta, setHerramienta] = useState<Herramienta | null>(null);
+  const [moderacion, setModeracion] = useState(MODERACION_INICIAL);
   const escritorio = useMediaQuery("(min-width: 64rem)");
   const botonChat = useRef<HTMLButtonElement>(null);
   const [sinLeer, setSinLeer] = useState(false);
@@ -97,7 +103,7 @@ function InteriorSala({ id }: { id: string }) {
       setCargandoHistorial(false);
     }
 
-    socket.on("connect", () => {
+    function unirse() {
       setEstado("cargando");
       setCargandoHistorial(true);
       setErrorHistorial(null);
@@ -115,6 +121,11 @@ function InteriorSala({ id }: { id: string }) {
           fallar(respuesta.error);
           return;
         }
+        if (respuesta.espera) {
+          setEstado("espera");
+          return;
+        }
+        setModeracion(respuesta.moderacion ?? MODERACION_INICIAL);
         setEstado("conectado");
         setEntradaAV(valor => valor + 1);
         setSocketMedios(socket);
@@ -125,7 +136,15 @@ function InteriorSala({ id }: { id: string }) {
           setCursor(hayAnteriores ? lista[0].cursor : null);
         } else setErrorHistorial(ERROR_HISTORIAL);
       });
+    }
+    socket.on("connect", unirse);
+    socket.on("room:admitted", unirse);
+    socket.on("room:expelled", () => {
+      socket.disconnect();
+      mostrar("El anfitrión retiró tu acceso a esta sesión.", "info");
+      navegar("/dashboard", { replace: true });
     });
+    socket.on("moderacion:estado", setModeracion);
     socket.on("room:updated", setSala);
     socket.on("room:participants", (nuevos: Participante[]) => {
       const cambios = [
@@ -302,6 +321,9 @@ function InteriorSala({ id }: { id: string }) {
             </summary>
             <div className="absolute right-0 z-10 mt-2 grid w-56 gap-space-xs rounded-lg border border-outline-variant bg-surface-container-lowest p-space-xs shadow-sm">
               <Button variante="secondary" icono="edit" onClick={() => setModal("editar")}>Editar nombre</Button>
+              {socketMedios && <Button variante="secondary" icono="shield_person" onClick={() => setHerramienta("Moderación")}>
+                Moderación{moderacion.pendientes.length > 0 ? ` (${moderacion.pendientes.length} en espera)` : ""}
+              </Button>}
               <Button variante="secondary" icono="delete" className="text-error" onClick={() => setModal("eliminar")}>Eliminar sala</Button>
             </div>
           </details>
@@ -330,7 +352,7 @@ function InteriorSala({ id }: { id: string }) {
         {estado !== "conectado" && (
           <p role="status" className="flex items-center gap-space-xs text-sm text-on-surface-variant">
             <span className={`size-2 rounded-full ${estado === "error" ? "bg-error" : "bg-outline"}`} aria-hidden="true" />
-            {estado === "cargando" ? "Conectando a la sala…" : "Sin conexión"}
+            {estado === "cargando" ? "Conectando a la sala…" : estado === "espera" ? "En la sala de espera. El anfitrión debe admitir tu entrada." : "Sin conexión"}
           </p>
         )}
 
@@ -339,7 +361,19 @@ function InteriorSala({ id }: { id: string }) {
             <p className="sr-only" role="status">{anuncio}</p>
             {estado === "conectado" && socketMedios && usuario
                 ? <MediosSala key={entradaAV} socket={socketMedios} personas={personas} uid={usuario.uid}
-                    fotoPropia={perfil?.photoURL} acciones={controlChat} />
+                    microBloqueado={moderacion.micros.includes(usuario.uid)}
+                    fotoPropia={perfil?.photoURL} acciones={<>{controlChat}
+                      <Button variante="secondary" icono="draw" className="w-11! min-h-11! px-0! sm:w-auto! sm:px-3!"
+                        aria-haspopup="dialog" onClick={() => setPizarraAbierta(true)}>
+                        <span className="sr-only sm:not-sr-only">Pizarra</span>
+                      </Button>
+                      <Button variante="secondary" icono="timer" className="w-11! min-h-11! px-0!" aria-haspopup="dialog" onClick={() => setHerramienta("Pomodoro")}>
+                        <span className="sr-only">Pomodoro</span>
+                      </Button>
+                      <Button variante="secondary" icono="library_books" className="w-11! min-h-11! px-0!" aria-haspopup="dialog" onClick={() => setHerramienta("Recursos")}>
+                        <span className="sr-only">Recursos</span>
+                      </Button>
+                    </>} />
                 : <div className="self-start">{controlChat}</div>}
 
             {escritorio && chatAbierto && (
@@ -361,6 +395,15 @@ function InteriorSala({ id }: { id: string }) {
       </div>
 
       {!escritorio && <Modal abierto={chatAbierto} onCerrar={cerrarChat} tituloId="titulo-chat">{panelChat}</Modal>}
+      <Modal abierto={pizarraAbierta && socketMedios !== null} onCerrar={() => setPizarraAbierta(false)}
+        tituloId="titulo-pizarra" ancho="xl">
+        {socketMedios && <PizarraSala socket={socketMedios} permitirDibujo={sala?.anfitrion || moderacion.dibujo} onCerrar={() => setPizarraAbierta(false)} />}
+      </Modal>
+      <Modal abierto={herramienta !== null && socketMedios !== null} onCerrar={() => setHerramienta(null)} tituloId="titulo-herramienta" ancho="lg">
+        {herramienta && socketMedios && usuario && <HerramientasSala key={herramienta} socket={socketMedios}
+          herramienta={herramienta} anfitrion={Boolean(sala?.anfitrion)} personas={personas} uid={usuario.uid}
+          moderacion={moderacion} onCerrar={() => setHerramienta(null)} />}
+      </Modal>
       <ModalRenombrarSala sala={modal === "editar" ? datosModal : null} onCerrar={() => setModal(null)} onGuardada={() => {}} />
       <ModalEliminarSala sala={modal === "eliminar" ? datosModal : null} onCerrar={() => setModal(null)} onEliminada={() => navegar("/dashboard", { replace: true })} />
     </div>

@@ -5,7 +5,6 @@ export default function MisSalasPage() {
     <PantallaEnConstruccion
       titulo="Mis salas propias"
       descripcion="Aquí podrás administrar todas las salas que creaste."
-      volverA={{ to: "/dashboard", texto: "Volver al Panel" }}
     />
   );
 }

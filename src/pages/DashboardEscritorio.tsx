@@ -12,9 +12,9 @@ const HERRAMIENTAS = [
   {
     icono: "draw",
     fondo: "bg-primary-fixed text-primary",
-    titulo: "Pizarra infinita compartida",
+    titulo: "Pizarra compartida",
     texto:
-      "Dibuja esquemas conceptuales, importa archivos PDF y resuelve demostraciones matemáticas simultáneamente con punteros colaborativos identificados.",
+      "Dibuja en un lienzo desplazable, comparte un PDF de referencia y ve quién está trazando en tiempo real.",
     pie: "enlace",
   },
   {
@@ -31,8 +31,8 @@ const HERRAMIENTAS = [
     fondo: "bg-tertiary-fixed text-tertiary",
     titulo: "Moderación y sala de espera",
     texto:
-      "Como anfitrión mantienes control total: silencia micrófonos al instante, restringe permisos de dibujo o expulsa participantes no identificados.",
-    pie: "Conexión cifrada",
+      "El anfitrión puede admitir a quienes esperan, restringir el dibujo, silenciar micrófonos y retirar el acceso a la sesión.",
+    pie: "Controles del anfitrión",
     candado: true,
   },
 ] as const;

@@ -29,8 +29,8 @@ function AudioSala({ pista, alBloquear }: {
   return <audio ref={ref} autoPlay aria-hidden="true" />;
 }
 
-export default function MediosSala({ socket, personas, uid, fotoPropia, acciones }: {
-  socket: Socket; personas: Participante[]; uid: string; fotoPropia?: string | null; acciones: ReactNode;
+export default function MediosSala({ socket, personas, uid, fotoPropia, acciones, microBloqueado = false }: {
+  socket: Socket; personas: Participante[]; uid: string; fotoPropia?: string | null; acciones: ReactNode; microBloqueado?: boolean;
 }) {
   const [lista, setLista] = useState<PersonaAV[]>([]);
   const [remotas, setRemotas] = useState<Record<string, Pistas>>({});
@@ -49,6 +49,7 @@ export default function MediosSala({ socket, personas, uid, fotoPropia, acciones
   const sesion = useRef<ReturnType<typeof conectarMedios> | null>(null);
   const cuadricula = useRef<HTMLDivElement>(null);
   const pistas = useRef<typeof locales>({});
+  const bloqueoMicro = useRef(microBloqueado);
   const soportaPantalla = typeof navigator.mediaDevices?.getDisplayMedia === "function";
   const soportaMedios = typeof navigator.mediaDevices?.getUserMedia === "function";
   const nombreDispositivo = dispositivoAbierto === "audio" ? "Micrófono" : "Cámara";
@@ -78,6 +79,23 @@ export default function MediosSala({ socket, personas, uid, fotoPropia, acciones
   }, [socket]);
 
   useEffect(() => {
+    function moderar({ micros }: { micros: string[] }) {
+      bloqueoMicro.current = micros.includes(uid);
+      const pista = pistas.current.audio;
+      if (!bloqueoMicro.current || !pista) return;
+      pista.onended = null;
+      pista.stop();
+      delete pistas.current.audio;
+      const local = { ...pistas.current };
+      setLocales(local);
+      setAviso("El anfitrión silenció tu micrófono.");
+      void sesion.current?.publicar(local);
+    }
+    socket.on("moderacion:estado", moderar);
+    return () => { socket.off("moderacion:estado", moderar); };
+  }, [socket, uid]);
+
+  useEffect(() => {
     if (!dispositivoAbierto || !navigator.mediaDevices?.enumerateDevices) return;
     const medios = navigator.mediaDevices;
     let activo = true;
@@ -97,7 +115,7 @@ export default function MediosSala({ socket, personas, uid, fotoPropia, acciones
 
   async function cambiar(tipo: TipoDispositivo | "pantalla", nuevoDispositivo?: string) {
     const actual = sesion.current;
-    if (!actual || operacionEnCurso.current) return;
+    if (!actual || operacionEnCurso.current || (tipo === "audio" && bloqueoMicro.current)) return;
     if (tipo !== "pantalla" && nuevoDispositivo !== undefined && !pistas.current[tipo]) {
       setSeleccion(prev => ({ ...prev, [tipo]: nuevoDispositivo }));
       setAviso("");
@@ -135,7 +153,7 @@ export default function MediosSala({ socket, personas, uid, fotoPropia, acciones
     }
 
     async function actualizarDispositivo(canal: "audio" | "video", pista?: MediaStreamTrack) {
-      if (sesion.current !== conexion) { pista?.stop(); return; }
+      if (sesion.current !== conexion || (canal === "audio" && bloqueoMicro.current)) { pista?.stop(); return; }
       reemplazar(canal, pista);
       if (pista) pista.onended = () => {
         if (pistas.current[canal] === pista) void actualizarDispositivo(canal);
@@ -336,7 +354,8 @@ export default function MediosSala({ socket, personas, uid, fotoPropia, acciones
           return (
             <div key={tipo} role="group" aria-label={`Controles de ${nombre.toLowerCase()}`} className="flex min-w-0">
               <Button variante="secondary" className={`w-11! min-h-11! px-0! focus-visible:z-10 ${estadoMedio} ${soportaMedios ? "rounded-r-none!" : ""}`}
-                icono={icono} aria-label={nombre} aria-pressed={activo} disabled={!listo || !soportaMedios}
+                icono={icono} aria-label={audio && microBloqueado ? "Micrófono bloqueado por el anfitrión" : nombre}
+                aria-pressed={activo} disabled={!listo || !soportaMedios || (audio && microBloqueado)}
                 aria-busy={ocupado} onClick={() => void cambiar(tipo)}>
                 <span className="sr-only">{nombre}</span>
               </Button>
