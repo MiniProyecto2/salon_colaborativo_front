@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
 import { Route, Routes } from "react-router-dom";
+import GuardiaSesion from "./components/GuardiaSesion";
 import PrivateLayout from "./layouts/PrivateLayout";
 import PublicLayout from "./layouts/PublicLayout";
 import RoomLayout from "./layouts/RoomLayout";
@@ -26,7 +27,7 @@ export default function App() {
     <Routes>
       {/* Pantallas públicas */}
       <Route element={<PublicLayout />}>
-        <Route path="/" element={<BienvenidaPage />} />
+        <Route path="/" element={<GuardiaSesion modo="invitado"><BienvenidaPage /></GuardiaSesion>} />
         <Route path="/iniciar-sesion" element={<IniciarSesionPage />} />
         <Route path="/registro" element={<RegistroPage />} />
         <Route path="/registro/manual" element={<RegistroManualPage />} />
