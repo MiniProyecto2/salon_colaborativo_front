@@ -2,11 +2,17 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Socket } from "socket.io-client";
 import { conectarMedios, type CanalMedios, type Participante, type PersonaAV } from "../../lib/mediosSala";
 import AvatarPerfil from "../perfil/AvatarPerfil";
+import Icon from "../Icon";
 import Button from "../ui/Button";
+import Modal from "../ui/Modal";
 import VideoSala from "./VideoSala";
 
 type Pistas = Partial<Record<CanalMedios, MediaStreamTrack>>;
 const estiloControl = "aria-pressed:border-secondary aria-pressed:bg-secondary-fixed aria-pressed:text-on-secondary-fixed";
+const apagado = "aria-[pressed=false]:border-error aria-[pressed=false]:bg-error-container aria-[pressed=false]:text-on-error-container";
+const estiloSilencio = "w-auto px-3! aria-pressed:border-error aria-pressed:bg-error-container aria-pressed:text-on-error-container";
+const tiposDispositivo = ["audio", "video"] as const;
+type TipoDispositivo = (typeof tiposDispositivo)[number];
 
 function AudioSala({ pista, alBloquear }: {
   pista: MediaStreamTrack; alBloquear: (bloqueado: boolean) => void;
@@ -32,7 +38,13 @@ export default function MediosSala({ socket, personas, uid, fotoPropia, acciones
   const [locales, setLocales] = useState<Pistas>({});
   const [listo, setListo] = useState(false);
   const [ocupado, setOcupado] = useState(false);
-  const [silencio, setSilencio] = useState(false);
+  const operacionEnCurso = useRef(false);
+  const [silenciados, setSilenciados] = useState<string[]>([]);
+  const [pantallasSilenciadas, setPantallasSilenciadas] = useState<string[]>([]);
+  const [panel, setPanel] = useState<"participantes" | TipoDispositivo | null>(null);
+  const dispositivoAbierto = panel === "audio" || panel === "video" ? panel : null;
+  const [dispositivos, setDispositivos] = useState<MediaDeviceInfo[]>([]);
+  const [seleccion, setSeleccion] = useState<Record<TipoDispositivo, string>>({ audio: "", video: "" });
   const [reproduccionBloqueada, setReproduccionBloqueada] = useState(false);
   const [aviso, setAviso] = useState("");
   const sesion = useRef<ReturnType<typeof conectarMedios> | null>(null);
@@ -40,6 +52,8 @@ export default function MediosSala({ socket, personas, uid, fotoPropia, acciones
   const pistas = useRef<typeof locales>({});
   const soportaPantalla = typeof navigator.mediaDevices?.getDisplayMedia === "function";
   const soportaMedios = typeof navigator.mediaDevices?.getUserMedia === "function";
+  const nombreDispositivo = dispositivoAbierto === "audio" ? "Micrófono" : "Cámara";
+  const opcionesDispositivo = dispositivos.filter(d => d.kind === (dispositivoAbierto === "audio" ? "audioinput" : "videoinput") && d.deviceId && d.deviceId !== "default");
 
   useEffect(() => {
     if (typeof RTCPeerConnection === "undefined") return;
@@ -64,10 +78,34 @@ export default function MediosSala({ socket, personas, uid, fotoPropia, acciones
     };
   }, [socket]);
 
-  async function cambiar(tipo: "audio" | "video" | "pantalla") {
+  useEffect(() => {
+    if (!dispositivoAbierto || !navigator.mediaDevices?.enumerateDevices) return;
+    const medios = navigator.mediaDevices;
+    let activo = true;
+    const actualizar = () => {
+      void medios.enumerateDevices().then(
+        lista => { if (activo) setDispositivos(lista); },
+        () => { if (activo) setDispositivos([]); },
+      );
+    };
+    actualizar();
+    medios.addEventListener("devicechange", actualizar);
+    return () => {
+      activo = false;
+      medios.removeEventListener("devicechange", actualizar);
+    };
+  }, [dispositivoAbierto, locales.audio, locales.video]);
+
+  async function cambiar(tipo: TipoDispositivo | "pantalla", nuevoDispositivo?: string) {
     const actual = sesion.current;
-    if (!actual || ocupado) return;
+    if (!actual || operacionEnCurso.current) return;
+    if (tipo !== "pantalla" && nuevoDispositivo !== undefined && !pistas.current[tipo]) {
+      setSeleccion(prev => ({ ...prev, [tipo]: nuevoDispositivo }));
+      setAviso("");
+      return;
+    }
     const conexion = actual;
+    operacionEnCurso.current = true;
     setOcupado(true);
     setAviso("");
     function reemplazar(canal: CanalMedios, pista?: MediaStreamTrack) {
@@ -109,10 +147,16 @@ export default function MediosSala({ socket, personas, uid, fotoPropia, acciones
 
     try {
       if (tipo !== "pantalla") {
-        if (pistas.current[tipo]) await actualizarDispositivo(tipo);
+        if (pistas.current[tipo] && nuevoDispositivo === undefined) await actualizarDispositivo(tipo);
         else {
-          const stream = await navigator.mediaDevices.getUserMedia({ [tipo]: true });
-          await actualizarDispositivo(tipo, stream.getTracks()[0]);
+          const id = nuevoDispositivo ?? seleccion[tipo];
+          const stream = await navigator.mediaDevices.getUserMedia({ [tipo]: id ? { deviceId: { exact: id } } : true });
+          const [pista] = stream.getTracks();
+          if (!pista) throw new DOMException("Dispositivo no disponible", "NotFoundError");
+          await actualizarDispositivo(tipo, pista);
+          if (sesion.current === conexion && nuevoDispositivo !== undefined) {
+            setSeleccion(prev => ({ ...prev, [tipo]: nuevoDispositivo }));
+          }
         }
       } else if (pistas.current.pantalla) {
         await detenerPresentacion();
@@ -171,27 +215,42 @@ export default function MediosSala({ socket, personas, uid, fotoPropia, acciones
       const nombre = error instanceof DOMException ? error.name : "";
       setAviso(tipo === "pantalla"
         ? "No se inició la presentación. Puedes seleccionar una pantalla o ventana e intentarlo de nuevo."
-        : nombre === "NotFoundError" ? "No encontramos el dispositivo. Conéctalo y vuelve a intentarlo. El chat sigue disponible."
+        : nombre === "NotFoundError" || nombre === "OverconstrainedError" ? "No encontramos el dispositivo. Conéctalo o elige otro con la flecha junto al micrófono o la cámara. El chat sigue disponible."
           : "No se pudo activar el dispositivo. Revisa los permisos de cámara y micrófono en el navegador. El chat sigue disponible.");
     } finally {
+      operacionEnCurso.current = false;
       if (sesion.current === conexion) setOcupado(false);
     }
+  }
+
+  function alternarSilencio(uid: string) {
+    setSilenciados(prev => prev.includes(uid) ? prev.filter(id => id !== uid) : [...prev, uid]);
   }
 
   const presentaciones = lista
     .filter(p => p.pantalla && p.id !== socket.id)
     .map(p => ({
-      id: p.id, nombre: p.nombre,
+      id: p.id, nombre: p.nombre, tieneAudio: Boolean(p.audioPantalla),
       video: p.mediosSeparados ? remotas[p.id]?.pantalla : remotas[p.id]?.video,
       audio: p.audioPantalla ? remotas[p.id]?.audioPantalla : undefined,
     }));
   if (locales.pantalla) {
-    presentaciones.unshift({ id: "local", nombre: "Tu pantalla", video: locales.pantalla, audio: undefined });
+    presentaciones.unshift({ id: "local", nombre: "Tu pantalla", tieneAudio: false, video: locales.pantalla, audio: undefined });
   }
   const hayPresentacion = presentaciones.length > 0;
   const compatible = typeof RTCPeerConnection !== "undefined";
   const columnas = hayPresentacion ? "grid-cols-2 md:grid-cols-3 xl:grid-cols-4" : personas.length <= 1 ? "grid-cols-1" : personas.length <= 4
     ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1 sm:grid-cols-2 xl:grid-cols-3";
+  const integrantes = personas.map(persona => {
+    const propio = persona.uid === uid;
+    const sesiones = lista.filter(p => p.uid === persona.uid);
+    return {
+      ...persona, propio, sesiones,
+      mic: propio ? Boolean(locales.audio) : sesiones.some(p => p.mic),
+      cam: propio ? Boolean(locales.video) : sesiones.some(p => p.cam),
+      pantalla: propio ? Boolean(locales.pantalla) : sesiones.some(p => p.pantalla),
+    };
+  });
   return (
     <>
       <section aria-label="Videollamada" className="flex min-w-0 flex-col gap-space-sm rounded-[12px] bg-inverse-surface p-space-sm text-inverse-on-surface lg:p-space-md">
@@ -200,9 +259,9 @@ export default function MediosSala({ socket, personas, uid, fotoPropia, acciones
             <span className="material-symbols-outlined text-media-acento" aria-hidden="true">{hayPresentacion ? "present_to_all" : "group"}</span>
             {hayPresentacion ? "Pantalla compartida" : "Videollamada"}
           </h2>
-          <p className="rounded-full bg-media-fondo px-3 py-1 text-sm tabular-nums">
+          <Button variante="secondary" icono="group" aria-haspopup="dialog" onClick={() => setPanel("participantes")} className="w-auto px-3! tabular-nums">
             {personas.length} {personas.length === 1 ? "participante" : "participantes"}
-          </p>
+          </Button>
         </div>
       <div ref={cuadricula} className="flex min-h-0 flex-1 flex-col">
         {hayPresentacion && (
@@ -210,21 +269,24 @@ export default function MediosSala({ socket, personas, uid, fotoPropia, acciones
             {presentaciones.map(p => (
               <article key={p.id} aria-label={`Pantalla compartida: ${p.nombre}`}
                 className="relative grid w-full min-w-0 aspect-video place-items-center overflow-hidden rounded-[12px] border border-media-acento bg-media-fondo lg:max-h-[max(16rem,calc(100dvh_-_14rem))]">
-                {p.video ? <VideoSala key={p.video.id} pista={p.video} audio={p.audio} presentacion silencio={silencio} />
+                {p.video ? <VideoSala key={p.video.id} pista={p.video} audio={p.audio} presentacion silencio={pantallasSilenciadas.includes(p.id)} />
                   : <p role="status" className="p-space-sm text-center text-sm">Recibiendo pantalla de {p.nombre}…</p>}
+                {p.tieneAudio && <Button variante="secondary" className={`absolute left-2 top-2 ${estiloSilencio}`}
+                  icono={pantallasSilenciadas.includes(p.id) ? "volume_off" : "volume_up"}
+                  aria-label={`Silenciar el audio de la pantalla de ${p.nombre}`}
+                  aria-pressed={pantallasSilenciadas.includes(p.id)}
+                  onClick={() => setPantallasSilenciadas(prev => prev.includes(p.id) ? prev.filter(id => id !== p.id) : [...prev, p.id])}>
+                  <span className="sr-only">Audio de pantalla</span>
+                </Button>}
                 <span className="absolute bottom-2 left-2 max-w-[calc(100%_-_1rem)] rounded-md bg-media-fondo px-2 py-1 text-sm wrap-anywhere">{p.nombre}</span>
               </article>
             ))}
           </div>
         )}
       <div className={`grid items-stretch gap-space-sm ${hayPresentacion ? "content-start" : "flex-1"} ${!hayPresentacion && personas.length <= 2 ? "content-stretch" : "content-start"} ${columnas}`}>
-        {personas.map(persona => {
-          const propio = persona.uid === uid;
-          const sesiones = lista.filter(p => p.uid === persona.uid);
+        {integrantes.map(persona => {
+          const { propio, sesiones, mic, cam, pantalla } = persona;
           const remoto = sesiones.find(p => p.cam && (p.mediosSeparados || !p.pantalla));
-          const mic = propio ? Boolean(locales.audio) : sesiones.some(p => p.mic);
-          const cam = propio ? Boolean(locales.video) : sesiones.some(p => p.cam);
-          const pantalla = propio ? Boolean(locales.pantalla) : sesiones.some(p => p.pantalla);
           const video = propio ? locales.video : remoto && remotas[remoto.id]?.video;
           const descripcion = `${persona.nombre}${propio ? " (tú)" : ""}, micrófono ${mic ? "encendido" : "apagado"}, cámara ${cam ? "encendida" : "apagada"}${pantalla ? ", compartiendo pantalla" : ""}`;
           return (
@@ -242,14 +304,18 @@ export default function MediosSala({ socket, personas, uid, fotoPropia, acciones
                     className={hayPresentacion
                       ? "size-12 text-base! [&_.material-symbols-outlined]:text-2xl"
                       : "size-20 sm:size-24"} />}
-              {!propio && !silencio && sesiones.map(p => {
+              {!propio && !silenciados.includes(persona.uid) && sesiones.map(p => {
                 const pista = remotas[p.id]?.audio;
                 return pista && p.mic ? <AudioSala key={p.id} pista={pista} alBloquear={setReproduccionBloqueada} /> : null;
               })}
-              <div className={`pointer-events-none absolute inset-x-2 bottom-2 flex flex-wrap items-center gap-1 rounded-md bg-media-fondo px-2 py-1 text-sm text-inverse-on-surface ${hayPresentacion ? "" : "right-auto max-w-[calc(100%_-_1rem)]"}`}>
-                <span className={hayPresentacion ? "w-full truncate" : "min-w-0 break-words"} title={persona.nombre}>{persona.nombre}{propio ? " (tú)" : ""}</span>
-                <span className="material-symbols-outlined" aria-hidden="true">{mic ? "mic" : "mic_off"}</span>
-                <span className="material-symbols-outlined" aria-hidden="true">{cam ? "videocam" : "videocam_off"}</span>
+              {!propio && <Button variante="secondary" className={`absolute right-2 top-2 ${estiloSilencio}`}
+                icono={silenciados.includes(persona.uid) ? "volume_off" : "volume_up"}
+                aria-label={`Silenciar el micrófono de ${persona.nombre}`} aria-pressed={silenciados.includes(persona.uid)}
+                onClick={() => alternarSilencio(persona.uid)}><span className="sr-only">Audio del integrante</span></Button>}
+              <div className="pointer-events-none absolute bottom-2 left-2 flex max-w-[calc(100%_-_1rem)] flex-wrap items-center gap-1 rounded-md bg-media-fondo px-2 py-1 text-sm text-inverse-on-surface">
+                <span className="min-w-0 truncate" title={persona.nombre}>{persona.nombre}{propio ? " (tú)" : ""}</span>
+                <Icon name={mic ? "mic" : "mic_off"} className={mic ? "text-media-acento" : "text-[#ffb4ab]"} />
+                <Icon name={cam ? "videocam" : "videocam_off"} className={cam ? "text-media-acento" : "text-[#ffb4ab]"} />
                 {pantalla && <span className="rounded-full bg-media-acento px-2 py-0.5 text-media-en-acento">{hayPresentacion ? "Pantalla" : "Presentando"}</span>}
               </div>
             </article>
@@ -267,21 +333,33 @@ export default function MediosSala({ socket, personas, uid, fotoPropia, acciones
         : !listo ? "Preparando audio y video…" : "")}</p>
       </section>
       <footer className="sticky bottom-0 z-20 col-span-full row-start-2 border-t border-outline-variant bg-surface-container-low p-space-xs">
-        <div role="group" aria-label="Controles de la sala" className="grid grid-cols-5 gap-1.5 sm:flex sm:flex-wrap sm:justify-center sm:gap-space-sm [&>button]:min-w-0 [&>button]:gap-1 [&>button]:px-1 sm:[&>button]:w-auto sm:[&>button]:gap-2 sm:[&>button]:px-4 max-sm:[&>button]:flex-col">
-        <Button variante="secondary" className={estiloControl} icono={locales.audio ? "mic" : "mic_off"} aria-pressed={Boolean(locales.audio)}
-          aria-label="Micrófono" disabled={!listo || !soportaMedios} aria-busy={ocupado} onClick={() => void cambiar("audio")}>
-          <span className="sm:hidden">Mic</span><span className="hidden sm:inline">Micrófono</span>
-        </Button>
-        <Button variante="secondary" className={estiloControl} icono={locales.video ? "videocam" : "videocam_off"} aria-pressed={Boolean(locales.video)}
-          disabled={!listo || !soportaMedios} aria-busy={ocupado} onClick={() => void cambiar("video")}>Cámara</Button>
+        <div role="group" aria-label="Controles de la sala" className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap sm:justify-center sm:gap-space-sm [&>button]:min-w-0 [&>button]:gap-1 [&>button]:px-1 sm:[&>button]:w-auto sm:[&>button]:gap-2 sm:[&>button]:px-4">
+        {tiposDispositivo.map(tipo => {
+          const audio = tipo === "audio";
+          const nombre = audio ? "Micrófono" : "Cámara";
+          const activo = Boolean(locales[tipo]);
+          const icono = audio ? (activo ? "mic" : "mic_off") : (activo ? "videocam" : "videocam_off");
+          return (
+            <div key={tipo} role="group" aria-label={`Controles de ${nombre.toLowerCase()}`} className="flex min-w-0">
+              <Button variante="secondary" className={`min-w-0 flex-1 px-2! sm:px-4! ${estiloControl} ${apagado} ${soportaMedios ? "rounded-r-none!" : ""}`}
+                icono={icono} aria-label={nombre} aria-pressed={activo} disabled={!listo || !soportaMedios}
+                aria-busy={ocupado} onClick={() => void cambiar(tipo)}>
+                <span className="sr-only">{nombre}</span>
+              </Button>
+              {soportaMedios && <Button variante="secondary" icono="expand_more"
+                className="w-11! shrink-0 rounded-l-none! border-l-0 px-0! focus-visible:z-10"
+                aria-label={`Elegir ${nombre.toLowerCase()}`} aria-haspopup="dialog"
+                aria-expanded={dispositivoAbierto === tipo} onClick={() => setPanel(tipo)}>
+                <span className="sr-only">Elegir dispositivo</span>
+              </Button>}
+            </div>
+          );
+        })}
         <Button variante="secondary" className={estiloControl} icono="screen_share" aria-label="Compartir pantalla" aria-pressed={Boolean(locales.pantalla)} aria-describedby="estado-presentacion"
           disabled={!listo || !soportaPantalla}
           aria-busy={ocupado} onClick={() => void cambiar("pantalla")}>
           <span className="sm:hidden">Pantalla</span><span className="hidden sm:inline">Compartir pantalla</span>
         </Button>
-        <Button variante="secondary" className={estiloControl} icono={silencio ? "volume_off" : "volume_up"}
-          aria-label="Audio de los demás: silenciar" aria-pressed={silencio}
-          onClick={() => setSilencio(valor => !valor)}><span className="sm:hidden">Audio</span><span className="hidden sm:inline">Silenciar audio</span></Button>
         {acciones}
         {reproduccionBloqueada && (
           <Button variante="secondary" className="col-span-full" onClick={() => {
@@ -292,6 +370,56 @@ export default function MediosSala({ socket, personas, uid, fotoPropia, acciones
         )}
         </div>
       </footer>
+      <Modal abierto={panel === "participantes"} onCerrar={() => setPanel(null)} tituloId="titulo-participantes" lateral>
+        <div className="space-y-4 p-space-md sm:p-space-lg">
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="titulo-participantes" className="font-headline text-lg font-semibold">Participantes ({integrantes.length})</h2>
+            <Button variante="secondary" icono="close" className="w-auto px-3!" aria-label="Cerrar participantes" onClick={() => setPanel(null)}><span className="sr-only">Cerrar</span></Button>
+          </div>
+          <p className="text-sm text-on-surface-variant">Silenciar a alguien cambia el audio que tú escuchas.</p>
+          <ul className="space-y-2">
+            {integrantes.map(({ uid: id, nombre, photoURL, propio, mic, cam, pantalla }) => {
+              const silenciado = silenciados.includes(id);
+              return (
+                <li key={id} className="flex flex-wrap items-center gap-2 rounded-lg border border-outline-variant bg-surface-container-low p-2">
+                  <AvatarPerfil foto={propio && fotoPropia !== undefined ? fotoPropia : photoURL} nombre={nombre} redondo className="size-9 shrink-0 text-sm! [&_.material-symbols-outlined]:text-lg!" />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold wrap-anywhere">{nombre}{propio && " (tú)"}</p>
+                    <p className="text-xs text-on-surface-variant">Micrófono {mic ? "encendido" : "apagado"} · Cámara {cam ? "encendida" : "apagada"}{pantalla && " · Presentando"}</p>
+                  </div>
+                  {!propio && <Button variante="secondary" icono={silenciado ? "volume_off" : "volume_up"}
+                    className={estiloSilencio}
+                    aria-pressed={silenciado} aria-label={`Silenciar el micrófono de ${nombre}`}
+                    onClick={() => alternarSilencio(id)}>
+                    {silenciado ? "Micrófono silenciado" : "Silenciar micrófono"}
+                  </Button>}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      </Modal>
+      <Modal abierto={dispositivoAbierto !== null} onCerrar={() => setPanel(null)} tituloId="titulo-dispositivos">
+        <div className="space-y-4 p-space-md sm:p-space-lg">
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="titulo-dispositivos" className="font-headline text-lg font-semibold">Elegir {nombreDispositivo.toLowerCase()}</h2>
+            <Button variante="secondary" icono="close" className="w-auto px-3!" aria-label="Cerrar selector" onClick={() => setPanel(null)}><span className="sr-only">Cerrar</span></Button>
+          </div>
+          <p className="text-sm text-on-surface-variant">Activa el dispositivo si el navegador aún no muestra las opciones disponibles.</p>
+          {dispositivoAbierto && (
+              <label className="block space-y-1 text-sm font-semibold">
+                <span>{nombreDispositivo}</span>
+                <select className="block min-h-11 w-full min-w-0 rounded-lg border border-outline bg-surface-container-lowest px-3 font-body font-normal"
+                  value={seleccion[dispositivoAbierto]} aria-disabled={ocupado} onChange={e => void cambiar(dispositivoAbierto, e.target.value)}>
+                  <option value="">Predeterminado del navegador</option>
+                  {seleccion[dispositivoAbierto] && !opcionesDispositivo.some(d => d.deviceId === seleccion[dispositivoAbierto]) && <option value={seleccion[dispositivoAbierto]}>Dispositivo seleccionado (no disponible)</option>}
+                  {opcionesDispositivo.map((d, i) => <option key={d.deviceId} value={d.deviceId}>{d.label || `${nombreDispositivo} ${i + 1}`}</option>)}
+                </select>
+              </label>
+          )}
+          <p role="status" className="text-sm text-on-surface-variant empty:sr-only">{ocupado ? "Cambiando dispositivo…" : aviso}</p>
+        </div>
+      </Modal>
     </>
   );
 }

@@ -13,6 +13,7 @@ type Props = {
   bloqueado?: boolean;
   /** Ancho máximo en escritorio. */
   ancho?: "md" | "lg";
+  lateral?: boolean;
   children: ReactNode;
 };
 
@@ -20,7 +21,7 @@ type Props = {
  * Diálogo modal accesible: foco dentro, Esc para cerrar, trampa de foco, y el foco vuelve al botón
  * que lo abrió. En móvil se muestra como hoja inferior; en escritorio, centrado.
  */
-export default function Modal({ abierto, onCerrar, tituloId, descripcionId, bloqueado = false, ancho = "md", children }: Props) {
+export default function Modal({ abierto, onCerrar, tituloId, descripcionId, bloqueado = false, ancho = "md", lateral = false, children }: Props) {
   const panelRef = useRef<HTMLDivElement>(null);
   const cerrarRef = useRef(onCerrar);
   const bloqueadoRef = useRef(bloqueado);
@@ -71,7 +72,7 @@ export default function Modal({ abierto, onCerrar, tituloId, descripcionId, bloq
   if (!abierto) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end lg:items-center justify-center">
+    <div className={`fixed inset-0 z-50 flex items-end justify-center ${lateral ? "lg:items-stretch lg:justify-end" : "lg:items-center"}`}>
       <div
         className="absolute inset-0 bg-inverse-surface/50 backdrop-blur-sm"
         aria-hidden="true"
@@ -85,7 +86,9 @@ export default function Modal({ abierto, onCerrar, tituloId, descripcionId, bloq
         aria-describedby={descripcionId}
         className={`relative w-full ${
           ancho === "lg" ? "lg:max-w-lg" : "lg:max-w-md"
-        } max-h-[92vh] overflow-y-auto bg-surface-container-lowest rounded-t-2xl lg:rounded-2xl shadow-2xl lg:m-4 pb-safe`}
+        } max-h-[92vh] overflow-y-auto bg-surface-container-lowest rounded-t-2xl shadow-2xl pb-safe ${lateral
+          ? "lg:max-h-none lg:rounded-none lg:border-l lg:border-outline-variant"
+          : "lg:rounded-2xl lg:m-4"}`}
       >
         {children}
       </div>
