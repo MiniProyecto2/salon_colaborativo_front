@@ -225,20 +225,20 @@ function InteriorSala({ id }: { id: string }) {
   }
 
   const controlChat = (
-    <Button ref={botonChat} variante="secondary" className="aria-expanded:border-secondary aria-expanded:bg-secondary-fixed aria-expanded:text-on-secondary-fixed" icono="chat"
+    <Button ref={botonChat} variante="secondary" className="relative w-11! min-h-11! px-0! aria-expanded:border-secondary aria-expanded:bg-secondary-fixed aria-expanded:text-on-secondary-fixed sm:w-auto! sm:px-3!" icono="chat"
       aria-expanded={chatAbierto} aria-controls={chatAbierto ? "chat-sala" : undefined}
       aria-haspopup={escritorio ? undefined : "dialog"}
       onClick={() => {
         if (chatAbierto) cerrarChat();
         else { setSinLeer(false); setChatAbierto(true); }
       }}>
-      <span>Chat</span>
-      {sinLeer && <><span aria-hidden="true" className="size-2 rounded-full bg-secondary" /><span className="sr-only">, mensajes nuevos</span></>}
+      <span className="sr-only sm:not-sr-only">Chat</span>
+      {sinLeer && <><span aria-hidden="true" className="absolute right-1 top-1 size-2 rounded-full bg-secondary" /><span className="sr-only">, mensajes nuevos</span></>}
     </Button>
   );
 
   const panelChat = (
-    <section id="chat-sala" aria-labelledby="titulo-chat" className="flex h-full min-w-0 flex-col gap-space-sm p-space-sm">
+    <section id="chat-sala" aria-labelledby="titulo-chat" className="flex h-full min-w-0 flex-col gap-space-sm p-space-md">
       <div className="flex items-center justify-between gap-space-xs border-b border-outline-variant pb-space-xs">
         <h2 id="titulo-chat" className="flex items-center gap-space-xs font-headline text-headline-sm font-semibold">
           <span className="material-symbols-outlined text-secondary" aria-hidden="true">chat</span>
@@ -267,9 +267,9 @@ function InteriorSala({ id }: { id: string }) {
             {mensajes.map((mensaje) => {
               const propio = mensaje.uid === usuario?.uid;
               return (
-                <li key={mensaje.id} className={`max-w-[90%] rounded-lg p-space-sm wrap-anywhere ${propio ? "self-end bg-secondary-fixed/50" : "self-start bg-surface-container-lowest"}`}>
+                <li key={mensaje.id} className={`max-w-[90%] rounded-xl border border-outline-variant p-space-sm wrap-anywhere ${propio ? "self-end bg-primary-fixed" : "self-start bg-surface-container-low"}`}>
                   <p className="text-sm text-on-surface-variant">
-                    <strong>{mensaje.nombre}{propio ? " (tú)" : ""}</strong>{" · "}
+                    <strong className="text-primary">{mensaje.nombre}{propio ? " (tú)" : ""}</strong>{" · "}
                     <time dateTime={mensaje.fecha}>{hora.format(new Date(mensaje.fecha))}</time>
                   </p>
                   <p className="whitespace-pre-wrap">{mensaje.texto}</p>
@@ -326,7 +326,7 @@ function InteriorSala({ id }: { id: string }) {
         )}
       </div>
 
-      <div className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col p-space-sm lg:p-space-md">
+      <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col p-space-sm lg:p-space-lg">
         {estado !== "conectado" && (
           <p role="status" className="flex items-center gap-space-xs text-sm text-on-surface-variant">
             <span className={`size-2 rounded-full ${estado === "error" ? "bg-error" : "bg-outline"}`} aria-hidden="true" />
@@ -335,7 +335,7 @@ function InteriorSala({ id }: { id: string }) {
         )}
 
         {sala && (
-          <div className={`grid min-w-0 flex-1 grid-rows-[minmax(min-content,1fr)_auto] gap-space-sm lg:gap-space-md ${escritorio && chatAbierto ? "lg:grid-cols-[minmax(0,1fr)_300px]" : "grid-cols-1"}`}>
+          <div className={`grid min-w-0 flex-1 grid-rows-[minmax(min-content,1fr)_auto] gap-space-sm lg:gap-space-md ${escritorio && chatAbierto ? "lg:grid-cols-[minmax(0,1fr)_20rem]" : "grid-cols-1"}`}>
             <p className="sr-only" role="status">{anuncio}</p>
             {estado === "conectado" && socketMedios && usuario
                 ? <MediosSala key={entradaAV} socket={socketMedios} personas={personas} uid={usuario.uid}
@@ -345,7 +345,7 @@ function InteriorSala({ id }: { id: string }) {
             {escritorio && chatAbierto && (
               <aside
                 aria-label="Panel de chat"
-                className="col-start-2 row-start-1 min-h-0 rounded-[12px] border border-outline-variant bg-surface-container-low"
+                className="col-start-2 row-start-1 min-h-0 rounded-xl border border-outline-variant bg-surface-container-lowest shadow-sm"
                 onKeyDown={(evento) => {
                   if (evento.key === "Escape" && !evento.defaultPrevented) {
                     evento.preventDefault();

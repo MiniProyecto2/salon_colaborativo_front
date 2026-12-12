@@ -119,7 +119,7 @@ export default function VideoSala({ pista, audio, presentacion = false, silencio
         </div>
       )}
       {conAudio && !sonido && estado === "visible" && (
-        <div className="absolute right-2 top-2">
+        <div className="absolute right-2 bottom-2">
           <Button variante="secondary" icono="volume_up" onClick={reproducir}>Activar sonido</Button>
         </div>
       )}

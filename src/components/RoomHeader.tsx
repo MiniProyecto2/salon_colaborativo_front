@@ -8,9 +8,10 @@ export default function RoomHeader({ id, nombre, children }: { id: string; nombr
   const copiar = useCopiar();
 
   return (
-    <header className="sticky top-0 z-40 border-b border-outline-variant bg-surface-container-low">
-      <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-space-xs px-space-sm py-space-xs lg:px-space-lg">
+    <header className="sticky top-0 z-40 border-b border-outline-variant bg-surface-container-lowest/95 shadow-sm backdrop-blur-sm">
+      <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-space-xs px-space-sm py-space-xs lg:px-space-lg">
         <div className="min-w-0">
+          <p className="text-xs font-semibold text-primary">Salón de Estudio</p>
           <h1 className="font-headline font-semibold text-lg md:text-2xl wrap-anywhere">{nombre ?? `Sala ${id}`}</h1>
           <p className="text-sm text-on-surface-variant wrap-anywhere">ID de la sala <strong className="select-all">{id}</strong></p>
         </div>
